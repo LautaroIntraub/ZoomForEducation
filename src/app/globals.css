@@ -1,0 +1,13 @@
+.meeting-info-container--left-side { display: none !important; }
+
+  button[aria-label="Meeting information"],
+  button[aria-label="Meeting Information"],
+  button[aria-label="Información de la reunión"] {
+    display: none !important;
+  }
+
+  .zmwebsdk-MuiBox-root > .zmwebsdk-MuiButtonBase-root:nth-child(1) { 
+    display: none !important; 
+  }
+
+  .zmwebsdk-makeStyles-tooltip-39 { display: none !important; }
