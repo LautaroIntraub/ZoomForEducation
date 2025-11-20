@@ -1,8 +1,10 @@
-import { VideoPreview } from "./VideoPreview";
-import { MediaControls } from "./MediaControls";
-import { JoinButton } from "./JoinButton";
-import { KickWarning } from "./KickWarning";
-import { AudioLevelIndicator } from "./AudioLevelIndicator";
+"use client"
+
+import { VideoPreview } from "./VideoPreview"
+import { MediaControls } from "./MediaControls"
+import { JoinButton } from "./JoinButton"
+import { KickWarning } from "./KickWarning"
+import { AudioLevelIndicator } from "./AudioLevelIndicator"
 
 export function WaitingRoom({
   checking,
@@ -24,7 +26,10 @@ export function WaitingRoom({
   isNoisy,
   noisyTime,
   showAudioMonitor = false,
+  reason,
 }) {
+  const showMaxReconnectMsg = reason === "max-reconnects"
+
   return (
     <div
       style={{
@@ -40,9 +45,7 @@ export function WaitingRoom({
         textAlign: "center",
       }}
     >
-      <h2 style={{ marginBottom: 20, fontSize: 22 }}>
-        🧑‍💻 Sala de verificación previa
-      </h2>
+      <h2 style={{ marginBottom: 20, fontSize: 22 }}>🧑‍💻 Sala de verificación previa</h2>
 
       {checking && <p>Verificando cámara y micrófono...</p>}
 
@@ -71,29 +74,35 @@ export function WaitingRoom({
         <>
           <VideoPreview videoRef={videoPreviewRef} />
 
-          <MediaControls
-            camOn={camOn}
-            muted={muted}
-            onToggleCamera={onToggleCamera}
-            onToggleMic={onToggleMic}
-          />
+          <MediaControls camOn={camOn} muted={muted} onToggleCamera={onToggleCamera} onToggleMic={onToggleMic} />
 
           {/* Mostrar indicador de audio si está habilitado */}
           {showAudioMonitor && audioLevel !== undefined && (
-            <AudioLevelIndicator
-              audioLevel={audioLevel}
-              isNoisy={isNoisy}
-              noisyTime={noisyTime}
-            />
+            <AudioLevelIndicator audioLevel={audioLevel} isNoisy={isNoisy} noisyTime={noisyTime} />
           )}
 
-          <JoinButton camOn={camOn} muted={muted} onClick={onJoinMeeting} />
-
-          {wasKicked && (
-            <KickWarning mm={mm} ss={ss} progressPct={progressPct} />
+          {showMaxReconnectMsg && (
+            <div
+              style={{
+                marginTop: 10,
+                padding: "10px 14px",
+                borderRadius: 8,
+                background: "#2a0000",
+                color: "#ffb3b3",
+                border: "1px solid #a11",
+                maxWidth: 520,
+              }}
+            >
+              <strong>⚠️ No podés ingresar:</strong> superaste la <strong>máxima cantidad de reconexiones</strong>{" "}
+              permitidas. Si creés que es un error, contactá al docente para restablecer tu acceso.
+            </div>
           )}
+
+          {!showMaxReconnectMsg && <JoinButton camOn={camOn} muted={muted} onClick={onJoinMeeting} />}
+
+          {wasKicked && <KickWarning mm={mm} ss={ss} progressPct={progressPct} />}
         </>
       )}
     </div>
-  );
+  )
 }

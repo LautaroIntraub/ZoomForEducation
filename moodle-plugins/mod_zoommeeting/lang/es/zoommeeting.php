@@ -1,14 +1,13 @@
 <?php
-$string['modulename'] = 'Reunión Zoom';
-$string['modulenameplural'] = 'Reuniones Zoom';
-$string['pluginname'] = 'Reunión Zoom';
-$string['pluginadministration'] = 'Administración de Reunión Zoom';
+$string['modulename'] = 'Zoom for Education';
+$string['modulenameplural'] = 'Zoom for Education';
+$string['pluginname'] = 'Zoom for Education';
+$string['pluginadministration'] = 'Administración de Zoom for Education';
 
 $string['zoomsettings'] = 'Configuración de Reunión Zoom';
 $string['meetingnumber'] = 'Número de Reunión';
 $string['meetingnumber_help'] = 'El número de la reunión de Zoom (ej: 123456789)';
 $string['password'] = 'Contraseña de la Reunión';
-$string['username'] = 'Nombre para Mostrar';
 
 $string['monitoringsettings'] = 'Monitoreo y Sistema de Tarjetas';
 $string['monitoringsettings_desc'] = 'Herramientas avanzadas de monitoreo para asegurar que los estudiantes se mantengan comprometidos y sigan las pautas de la reunión';
@@ -24,3 +23,5 @@ $string['kicknomic'] = 'Expulsar si Micrófono Apagado';
 $string['kicknomic_help'] = 'Expulsar automáticamente a estudiantes que apagan su micrófono durante la reunión';
 
 $string['signatureerror'] = 'Error generando firma de Zoom: {$a}';
+
+$string['joinmeeting'] = 'Unirse a la reunión';

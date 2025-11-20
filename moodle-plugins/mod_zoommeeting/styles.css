@@ -1,0 +1,161 @@
+/* Remove scrollbars from Zoom iframe */
+.path-mod-zoommeeting iframe {
+  overflow: hidden !important;
+}
+
+/* Ensure the content inside iframe doesn't create scrollbars */
+.path-mod-zoommeeting {
+  overflow-x: hidden;
+}
+
+/* Full height container for better viewing experience */
+.path-mod-zoommeeting #page-content {
+  padding: 0;
+  margin: 0;
+}
+
+/* Landing page styles */
+.zoom-landing-page {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  /* Add smooth transition for layout changes */
+  transition: all 0.3s ease;
+}
+
+.zoom-meeting-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.zoom-icon-wrapper {
+  margin-bottom: 20px;
+}
+
+.zoom-meeting-title {
+  font-size: 28px;
+  font-weight: 600;
+  color: #2d3748;
+  text-align: center;
+  margin: 0;
+}
+
+.zoom-meeting-intro {
+  background: #f7fafc;
+  border-left: 4px solid #2d8cff;
+  padding: 20px;
+  margin-bottom: 40px;
+  border-radius: 4px;
+}
+
+.zoom-join-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 40px;
+}
+
+.zoom-join-button {
+  background: #2d8cff;
+  color: white;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 14px 40px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(45, 140, 255, 0.2);
+}
+
+.zoom-join-button:hover {
+  background: #1e6fcc;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(45, 140, 255, 0.3);
+}
+
+.zoom-join-button:active {
+  transform: translateY(0);
+}
+
+.zoom-iframe-container {
+  margin-top: 20px;
+  /* Add min-height to prevent layout shift */
+  min-height: 600px;
+  /* Add position relative for fullscreen button positioning */
+  position: relative;
+}
+
+/* Fullscreen button styles */
+.zoom-fullscreen-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.zoom-fullscreen-btn:hover {
+  background: rgba(0, 0, 0, 0.8);
+  transform: scale(1.05);
+}
+
+.zoom-fullscreen-btn:active {
+  transform: scale(0.95);
+}
+
+/* Fullscreen mode styles */
+.zoom-iframe-container:fullscreen {
+  background: black;
+}
+
+.zoom-iframe-container:-webkit-full-screen {
+  background: black;
+}
+
+.zoom-iframe-container:-moz-full-screen {
+  background: black;
+}
+
+.zoom-iframe-container:-ms-fullscreen {
+  background: black;
+}
+
+.zoom-iframe-container:fullscreen #zoom-meeting-iframe {
+  height: 100vh !important;
+  width: 100vw !important;
+  border-radius: 0 !important;
+}
+
+.zoom-iframe-container:-webkit-full-screen #zoom-meeting-iframe {
+  height: 100vh !important;
+  width: 100vw !important;
+  border-radius: 0 !important;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .zoom-landing-page {
+    padding: 20px 15px;
+  }
+
+  .zoom-meeting-title {
+    font-size: 22px;
+  }
+
+  .zoom-join-button {
+    padding: 12px 32px;
+    font-size: 15px;
+  }
+}

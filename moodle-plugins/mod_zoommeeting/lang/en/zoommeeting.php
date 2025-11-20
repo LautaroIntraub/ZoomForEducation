@@ -1,14 +1,13 @@
 <?php
-$string['modulename'] = 'Zoom Meeting';
-$string['modulenameplural'] = 'Zoom Meetings';
-$string['pluginname'] = 'Zoom Meeting';
-$string['pluginadministration'] = 'Zoom Meeting administration';
+$string['modulename'] = 'Zoom for Education';
+$string['modulenameplural'] = 'Zoom for Education';
+$string['pluginname'] = 'Zoom for Education';
+$string['pluginadministration'] = 'Zoom for Education administration';
 
 $string['zoomsettings'] = 'Zoom Meeting Settings';
 $string['meetingnumber'] = 'Meeting Number';
 $string['meetingnumber_help'] = 'The Zoom meeting number (e.g., 123456789)';
 $string['password'] = 'Meeting Password';
-$string['username'] = 'Display Name';
 
 $string['monitoringsettings'] = 'Monitoring & Strike System';
 $string['monitoringsettings_desc'] = 'Advanced monitoring tools to ensure students stay engaged and follow meeting guidelines';
@@ -24,3 +23,7 @@ $string['kicknomic'] = 'Kick if Microphone Off';
 $string['kicknomic_help'] = 'Automatically kick students who turn off their microphone during the meeting';
 
 $string['signatureerror'] = 'Error generating Zoom signature: {$a}';
+
+$string['joinmeeting'] = 'Join Meeting';
+
+?>
