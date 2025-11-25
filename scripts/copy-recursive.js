@@ -90,39 +90,6 @@ function cleanEmptyDirectories(dir) {
   }
 }
 
-/**
- * Add placeholder files to directories to prevent Moodle 4.1.15 validation errors
- * @param {string} dir - Directory to process
- */
-function addPlaceholderFiles(dir) {
-  if (!fs.existsSync(dir)) return
-
-  const entries = fs.readdirSync(dir, { withFileTypes: true })
-  let hasFiles = false
-
-  // Check if directory has any files
-  for (const entry of entries) {
-    if (entry.isFile()) {
-      hasFiles = true
-      break
-    }
-  }
-
-  // If directory only has subdirectories, add a placeholder
-  if (!hasFiles && entries.length > 0) {
-    const placeholderPath = path.join(dir, ".moodle-placeholder")
-    fs.writeFileSync(placeholderPath, "This file ensures Moodle 4.1.15 ZIP validation compatibility")
-    console.log(`  Added placeholder to: ${path.relative(process.cwd(), dir)}`)
-  }
-
-  // Recursively process subdirectories
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      addPlaceholderFiles(path.join(dir, entry.name))
-    }
-  }
-}
-
 // Main execution
 try {
   console.log("Starting Moodle plugin build...\n")
@@ -147,9 +114,6 @@ try {
 
   console.log("Cleaning empty directories...")
   cleanEmptyDirectories(modPluginStaticDir)
-
-  console.log("Adding placeholder files for Moodle 4.1.15 compatibility...")
-  addPlaceholderFiles(modPluginStaticDir)
 
   const zoomIndexPath = path.join(modPluginStaticDir, "zoom", "index.html")
   const zoomHtmlPath = path.join(modPluginStaticDir, "zoom.html")
