@@ -42,7 +42,7 @@ export function useMonitoring(verifyMediaAccess) {
                 } catch (e) {
                   console.error("❌ Error al salir del meeting:", e)
                 }
-              }, 8000)
+              }, 14000)
             } else {
               clearTimeout(timeoutIdRef.current)
               setWarning(null)
