@@ -4,7 +4,6 @@ import { useEffect, useState, useRef } from "react"
 import { useMediaAccessWithAudio } from "./hooks/useMediaAccessWithAudio"
 import { useKickTimer } from "./hooks/useKickTimer"
 import { useMonitoring } from "./hooks/useMonitoring"
-import { useInMeetingAudioMonitor } from "./hooks/useInMeetingAudioMonitor"
 import { useStrikeSystem } from "./hooks/useStrikeSystem"
 import { WaitingRoom } from "./components/WaitingRoom"
 import { MeetingWarning } from "./components/MeetingWarning"
@@ -14,6 +13,8 @@ import { InMeetingAudioIndicator } from "./components/InMeetingAudioIndicator"
 import { StrikeIndicator } from "./components/StrikeIndicator"
 import { StrikeNotification } from "./components/StrikeNotification"
 import { useReconnectionLimit, ReconnectionBadge } from "./hooks/useReconnectionLimit"
+import { useZoomMeeting } from "./hooks/useZoomMeeting"
+import { useInMeetingAudioMonitor } from "./hooks/useInMeetingAudioMonitor"
 
 export default function ZoomPageWithAudio() {
   const [warning, setWarning] = useState(null)
@@ -24,6 +25,8 @@ export default function ZoomPageWithAudio() {
   const [joined, setJoined] = useState(false)
   const [hasJoinedOnce, setHasJoinedOnce] = useState(false)
   const [reason, setReason] = useState(null)
+  const clientRef = useRef(null)
+  const setZoomJoinedRef = useRef(null)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -37,13 +40,15 @@ export default function ZoomPageWithAudio() {
         userName: params.get("userName") || process.env.NEXT_PUBLIC_USER_NAME || "Alumno vigilado",
         signature: params.get("signature"),
         sdkKey: params.get("sdkKey"),
-        // Settings from Moodle
+        zoomRole: Number.parseInt(params.get("zoomRole") || "0", 10),
         enableStrikes: params.get("enableStrikes") === "1",
         maxStrikes: Number.parseInt(params.get("maxStrikes") || "3", 10),
         noiseThreshold: Number.parseInt(params.get("noiseThreshold") || "60", 10),
         kickNoCamera: params.get("kickNoCamera") === "1",
         kickNoMic: params.get("kickNoMic") === "1",
         maxReconnects: Number.parseInt(params.get("maxReconnects") || "3", 10),
+        kickTimerDuration: Number.parseInt(params.get("kickTimerDuration") || "120", 10),
+        kickOnNoise: params.get("kickOnNoise") === "1",
       })
     }
   }, [])
@@ -71,18 +76,70 @@ export default function ZoomPageWithAudio() {
     toggleCamera,
     toggleMic,
     stopPreview,
-    audioLevel,
-    isNoisy,
-    noisyTime,
+    audioLevel: previewAudioLevel,
+    isNoisy: previewIsNoisy,
+    noisyTime: previewNoisyTime,
   } = useMediaAccessWithAudio({
     noiseThreshold: urlParams?.noiseThreshold || 60,
     noiseDuration: 3000,
   })
 
-  const clientRef = useRef(null)
-  const mountRef = useRef(null)
-
   const { setupMonitoring } = useMonitoring(verifyMediaAccess)
+
+  const { mm, ss, progressPct, cleanupHomeTimers } = useKickTimer(joined, wasKicked)
+
+  const {
+    mountRef,
+    joined: zoomJoined,
+    setJoined: setZoomJoined,
+    joinMeeting: zoomJoinMeeting,
+  } = useZoomMeeting({
+    meetingNumber: urlParams?.meetingNumber || "",
+    password: urlParams?.password || "",
+    role: urlParams?.zoomRole || 0,
+    userName: urlParams?.userName || "Alumno",
+    signature: urlParams?.signature,
+    sdkKey: urlParams?.sdkKey,
+    onJoined: () => {
+      setJoined(true)
+      setHasJoinedOnce(true)
+      setWasKicked(false)
+      setReason(null)
+      cleanupHomeTimers()
+      stopPreview()
+    },
+    onError: (error) => {
+      console.error("Error joining meeting:", error)
+      setWarning(`Error al unirse: ${error.message}`)
+      setJoined(false)
+    },
+    onSetupMonitoring: (client, userId) => {
+      clientRef.current = client
+      setupMonitoring(client, userId, setWarning, setWasKicked, setJoined, setZoomJoinedRef.current)
+    },
+  })
+
+  useEffect(() => {
+    setZoomJoinedRef.current = setZoomJoined
+  }, [setZoomJoined])
+
+  const {
+    audioLevel: inMeetingAudioLevel,
+    isNoisy: inMeetingIsNoisy,
+    noisyTime: inMeetingNoisyTime,
+  } = useInMeetingAudioMonitor(zoomJoined, {
+    noiseThreshold: urlParams?.noiseThreshold || 60,
+    noiseDuration: 3000,
+    onNoiseDetected: ({ audioLevel, noisyTime }) => {
+      if (urlParams?.kickOnNoise && inMeetingIsNoisy) {
+        addYellowCard("Ruido excesivo detectado")
+      }
+    },
+  })
+
+  const audioLevel = zoomJoined ? inMeetingAudioLevel : previewAudioLevel
+  const isNoisy = zoomJoined ? inMeetingIsNoisy : previewIsNoisy
+  const noisyTime = zoomJoined ? inMeetingNoisyTime : previewNoisyTime
 
   const { yellowCards, redCards, addYellowCard, resetStrikes, isOneCautionAway } = useStrikeSystem({
     yellowCardsForRed: urlParams?.maxStrikes || 3,
@@ -106,6 +163,7 @@ export default function ZoomPageWithAudio() {
             if (clientRef.current.close) clientRef.current.close()
           }
           setJoined(false)
+          setZoomJoined(false)
           setWasKicked(true)
           setReason("strike")
           verifyMediaAccess()
@@ -116,102 +174,23 @@ export default function ZoomPageWithAudio() {
     },
   })
 
-  const { mm, ss, progressPct, cleanupHomeTimers } = useKickTimer(joined, wasKicked)
-
-  const {
-    audioLevel: meetingAudioLevel,
-    isNoisy: meetingIsNoisy,
-    noisyTime: meetingNoisyTime,
-  } = useInMeetingAudioMonitor(joined, {
-    noiseThreshold: urlParams?.noiseThreshold || 60,
-    noiseDuration: 1000,
-    onNoiseDetected: ({ audioLevel, noisyTime }) => {
-      if (!urlParams?.enableStrikes) return
-      console.warn(`🚨 Ruido excesivo detectado: ${audioLevel}% por ${noisyTime}ms`)
-      addYellowCard(`Ruido excesivo: ${audioLevel}%`)
-    },
-  })
-
-  const joinMeeting = async () => {
-    if (!urlParams) return
-
-    if (typeof window === "undefined") {
-      console.error("❌ Zoom SDK requires browser environment")
+  const handleJoinFromWaitingRoom = async () => {
+    if (hasExceededReconnects) {
+      setReason("max-reconnects")
+      setWarning("🔒 Límite de reconexiones alcanzado. Contactá al docente para restablecer tu acceso.")
       return
     }
 
-    setJoined(true)
-    await new Promise((r) => setTimeout(r, 300))
-
-    try {
-      const { default: ZoomMtgEmbedded } = await import("@zoom/meetingsdk/embedded")
-      const client = ZoomMtgEmbedded.createClient()
-      clientRef.current = client
-
-      await client.init({
-        zoomAppRoot: mountRef.current,
-        language: "es-ES",
-        layout: "default",
-        customize: {
-          video: {
-            isResizable: true,
-            viewSizes: {
-              default: { width: 550, height: 600 },
-            },
-            defaultViewType: "active",
-            popper: { disableDraggable: true },
-          },
-          meetingInfo: [],
-          toolbar: {
-            buttons: [],
-            share: false,
-            participants: true,
-            chat: { popper: { disableDraggable: true } },
-          },
-        },
-      })
-
-      console.log("✅ SDK Meeting Embedded inicializado")
-
-      if (!urlParams.signature) {
-        console.error("❌ No signature found in URL params")
-        console.error("[v0] urlParams:", urlParams)
-        throw new Error("❌ No se encontró firma en los parámetros de la URL")
-      }
-
-      await client.join({
-        signature: urlParams.signature,
-        meetingNumber: urlParams.meetingNumber,
-        password: urlParams.password,
-        userName: urlParams.userName,
-      })
-
-      console.log("✅ Alumno unido correctamente al meeting")
-
-      let myUserId = null
-      if (client.getCurrentUser) {
-        try {
-          const me = await client.getCurrentUser()
-          myUserId = me?.userId
-        } catch {
-          console.warn("⚠️ No se pudo obtener el userId local")
-        }
-      }
-
-      setupMonitoring(client, myUserId, setWarning, setWasKicked, setJoined, {
-        kickNoCamera: urlParams.kickNoCamera,
-        kickNoMic: urlParams.kickNoMic,
-      })
-      setHasJoinedOnce(true)
-      setWasKicked(false)
-      setReason(null)
-      cleanupHomeTimers()
-      stopPreview()
-    } catch (error) {
-      console.error("❌ Error al unirse al meeting:", error)
-      setJoined(false)
-      verifyMediaAccess()
+    if (!canJoin) {
+      await verifyMediaAccess()
+      return
     }
+
+    if (hasJoinedOnce) {
+      registerReconnect()
+    }
+
+    await zoomJoinMeeting()
   }
 
   useEffect(() => {
@@ -229,10 +208,10 @@ export default function ZoomPageWithAudio() {
   }, [currentStrike])
 
   useEffect(() => {
-    if (!joined) {
+    if (!zoomJoined) {
       setCurrentStrike(null)
     }
-  }, [joined])
+  }, [zoomJoined])
 
   useEffect(() => {
     if (wasKicked) {
@@ -248,30 +227,6 @@ export default function ZoomPageWithAudio() {
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleJoinFromWaitingRoom = async () => {
-    // 1) Check if user exceeded reconnection limit
-    if (hasExceededReconnects) {
-      setReason("max-reconnects")
-      setWarning("🔒 Límite de reconexiones alcanzado. Contactá al docente para restablecer tu acceso.")
-      return
-    }
-
-    // 2) Verify media access before allowing join
-    if (!canJoin) {
-      await verifyMediaAccess()
-      return
-    }
-
-    // 3) Register reconnection if user has already joined before
-    if (hasJoinedOnce) {
-      registerReconnect()
-    }
-
-    // 4) Clear reason and join meeting
-    setReason(null)
-    await joinMeeting()
-  }
-
   if (!urlParams) {
     return <div style={{ color: "white", padding: "20px" }}>Cargando...</div>
   }
@@ -286,9 +241,9 @@ export default function ZoomPageWithAudio() {
         position: "relative",
       }}
     >
-      <ZoomContainer mountRef={mountRef} joined={joined} />
+      <ZoomContainer mountRef={mountRef} joined={zoomJoined} />
 
-      {!joined && (
+      {!zoomJoined && (
         <WaitingRoom
           checking={checking}
           error={error}
@@ -314,7 +269,7 @@ export default function ZoomPageWithAudio() {
 
       <MeetingWarning message={warning} />
 
-      {joined && urlParams.enableStrikes && (
+      {zoomJoined && urlParams.enableStrikes && (
         <StrikeIndicator
           yellowCards={yellowCards}
           redCards={redCards}
@@ -327,19 +282,19 @@ export default function ZoomPageWithAudio() {
         <StrikeNotification strike={currentStrike} onDismiss={() => setCurrentStrike(null)} />
       )}
 
-      {joined && (
+      {zoomJoined && (
         <>
           <InMeetingAudioIndicator
-            audioLevel={meetingAudioLevel}
-            isNoisy={meetingIsNoisy}
+            audioLevel={audioLevel}
+            isNoisy={isNoisy}
             onClick={() => setShowAudioDetails(!showAudioDetails)}
           />
 
           <InMeetingAudioAlert
-            audioLevel={meetingAudioLevel}
-            isNoisy={meetingIsNoisy}
-            noisyTime={meetingNoisyTime}
-            show={showAudioDetails || meetingIsNoisy}
+            audioLevel={audioLevel}
+            isNoisy={isNoisy}
+            noisyTime={noisyTime}
+            show={showAudioDetails || isNoisy}
           />
         </>
       )}

@@ -3,6 +3,9 @@ const nextConfig = {
   output: 'export',
   basePath: '/mod/zoommeeting/static',
   assetPrefix: '/mod/zoommeeting/static',
+  generateBuildId: async () => {
+    return 'moodle-build'
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

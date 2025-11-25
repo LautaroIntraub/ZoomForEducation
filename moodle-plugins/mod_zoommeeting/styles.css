@@ -42,6 +42,27 @@
   margin: 0;
 }
 
+/* Added role badge styles */
+.zoom-role-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-top: 12px;
+}
+
+.zoom-role-host {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.zoom-role-participant {
+  background: #e2e8f0;
+  color: #4a5568;
+}
+
 .zoom-meeting-intro {
   background: #f7fafc;
   border-left: 4px solid #2d8cff;

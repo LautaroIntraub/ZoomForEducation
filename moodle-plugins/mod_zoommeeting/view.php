@@ -27,9 +27,21 @@ $PAGE->set_context($context);
 
 $PAGE->requires->css('/mod/zoommeeting/styles.css');
 
-// Generate signature using local_zoomsdk
+// Role 1 = Host (teachers, admins, managers)
+// Role 0 = Participant (students)
+$zoomRole = 0; // Default: participant
+
+// Check if user has teacher/moderator capabilities
+if (has_capability('mod/zoommeeting:addinstance', $context) || 
+    has_capability('moodle/course:manageactivities', $context) ||
+    has_capability('moodle/course:update', $context) ||
+    is_siteadmin()) {
+    $zoomRole = 1; // Host
+}
+
+// Generate signature using local_zoomsdk with the correct role
 try {
-    $signatureData = local_zoomsdk_generate_signature($zoommeeting->meetingnumber, 0);
+    $signatureData = local_zoomsdk_generate_signature($zoommeeting->meetingnumber, $zoomRole);
 } catch (Exception $e) {
     throw new moodle_exception('signatureerror', 'mod_zoommeeting', '', $e->getMessage());
 }
@@ -53,6 +65,11 @@ echo $OUTPUT->header();
             </svg>
         </div>
         <h2 class="zoom-meeting-title"><?php echo format_string($zoommeeting->name); ?></h2>
+        <?php if ($zoomRole === 1): ?>
+            <span class="zoom-role-badge zoom-role-host"><?php echo get_string('rolehost', 'mod_zoommeeting'); ?></span>
+        <?php else: ?>
+            <span class="zoom-role-badge zoom-role-participant"><?php echo get_string('roleparticipant', 'mod_zoommeeting'); ?></span>
+        <?php endif; ?>
     </div>
 
     <?php if ($zoommeeting->intro): ?>
@@ -68,13 +85,11 @@ echo $OUTPUT->header();
     </div>
 
     <div id="zoom-iframe-container" class="zoom-iframe-container" style="display: none;">
-        <!-- Adding fullscreen button for iframe -->
         <button id="fullscreen-btn" class="zoom-fullscreen-btn" title="<?php echo get_string('fullscreen', 'mod_zoommeeting'); ?>">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M8 3H5C3.89543 3 3 3.89543 3 5V8M21 8V5C21 3.89543 20.1046 3 19 3H16M16 21H19C20.1046 21 21 20.1046 21 19V16M3 16V19C3 20.1046 3.89543 21 5 21H8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         </button>
-        <!-- Iframe will be loaded here when user clicks join -->
     </div>
 </div>
 
@@ -93,11 +108,15 @@ document.addEventListener('DOMContentLoaded', function() {
             userName: '<?php echo addslashes($userName); ?>',
             userEmail: '<?php echo $userEmail; ?>',
             userId: '<?php echo $USER->id; ?>',
+            zoomRole: '<?php echo $zoomRole; ?>',
             enableStrikes: '<?php echo isset($zoommeeting->enablestrikes) ? $zoommeeting->enablestrikes : 1; ?>',
             maxStrikes: '<?php echo isset($zoommeeting->maxstrikes) ? $zoommeeting->maxstrikes : 3; ?>',
             noiseThreshold: '<?php echo isset($zoommeeting->noisethreshold) ? $zoommeeting->noisethreshold : 60; ?>',
             kickNoCamera: '<?php echo isset($zoommeeting->kicknocamera) ? $zoommeeting->kicknocamera : 0; ?>',
-            kickNoMic: '<?php echo isset($zoommeeting->kicknomic) ? $zoommeeting->kicknomic : 0; ?>'
+            kickNoMic: '<?php echo isset($zoommeeting->kicknomic) ? $zoommeeting->kicknomic : 0; ?>',
+            maxReconnects: '<?php echo isset($zoommeeting->maxreconnects) ? $zoommeeting->maxreconnects : 3; ?>',
+            kickTimerDuration: '<?php echo isset($zoommeeting->kicktimerduration) ? $zoommeeting->kicktimerduration : 120; ?>',
+            kickOnNoise: '<?php echo isset($zoommeeting->kickonnoise) ? $zoommeeting->kickonnoise : 0; ?>'
         });
 
         const iframeUrl = '<?php echo $CFG->wwwroot; ?>/mod/zoommeeting/static/zoom.html?' + params.toString();
@@ -108,7 +127,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const viewportHeight = window.innerHeight;
         const headerHeight = document.querySelector('#page-header')?.offsetHeight || 0;
         const footerHeight = document.querySelector('#page-footer')?.offsetHeight || 0;
-        const availableHeight = viewportHeight - headerHeight - footerHeight - 40; // 40px padding
+        const availableHeight = viewportHeight - headerHeight - footerHeight - 40;
         iframe.height = Math.max(availableHeight, 600) + 'px';
         iframe.scrolling = 'no';
         iframe.style.border = 'none';
@@ -123,7 +142,6 @@ document.addEventListener('DOMContentLoaded', function() {
         landingPage.style.maxWidth = '100%';
         landingPage.style.padding = '0';
         
-        // Hide landing page elements
         joinBtn.style.display = 'none';
         document.querySelector('.zoom-meeting-header').style.display = 'none';
         const intro = document.querySelector('.zoom-meeting-intro');
@@ -144,7 +162,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const container = document.getElementById('zoom-iframe-container');
         
         if (!document.fullscreenElement) {
-            // Enter fullscreen
             if (container.requestFullscreen) {
                 container.requestFullscreen();
             } else if (container.webkitRequestFullscreen) {
@@ -153,7 +170,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 container.msRequestFullscreen();
             }
         } else {
-            // Exit fullscreen
             if (document.exitFullscreen) {
                 document.exitFullscreen();
             } else if (document.webkitExitFullscreen) {
@@ -164,7 +180,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Update button icon when entering/exiting fullscreen
     document.addEventListener('fullscreenchange', updateFullscreenButton);
     document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
     document.addEventListener('msfullscreenchange', updateFullscreenButton);

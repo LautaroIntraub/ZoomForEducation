@@ -1,42 +1,31 @@
-import { useRef, useState, useCallback } from "react";
+"use client"
+
+import { useRef, useState, useCallback } from "react"
 
 export function useZoomMeeting(config) {
-  const {
-    meetingNumber,
-    password,
-    role,
-    userName,
-    onJoined,
-    onError,
-    onSetupMonitoring,
-  } = config;
+  const { meetingNumber, password, role, userName, onJoined, onError, onSetupMonitoring } = config
 
-  const mountRef = useRef(null);
-  const clientRef = useRef(null);
+  const mountRef = useRef(null)
+  const clientRef = useRef(null)
 
-  const [joined, setJoined] = useState(false);
+  const [joined, setJoined] = useState(false)
 
   const joinMeeting = useCallback(async () => {
-    
-    // Check if we're in a browser environment
     if (typeof window === "undefined") {
-      console.error("❌ Zoom SDK requires browser environment");
-      return;
+      console.error("❌ Zoom SDK requires browser environment")
+      return
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    
-    setJoined(true);
+    const urlParams = new URLSearchParams(window.location.search)
 
-    await new Promise((r) => setTimeout(r, 300));
+    setJoined(true)
+
+    await new Promise((r) => setTimeout(r, 300))
 
     try {
-      // Dynamically import Zoom SDK only when needed
-      const { default: ZoomMtgEmbedded } = await import(
-        "@zoom/meetingsdk/embedded"
-      );
-      const client = ZoomMtgEmbedded.createClient();
-      clientRef.current = client;
+      const { default: ZoomMtgEmbedded } = await import("@zoom/meetingsdk/embedded")
+      const client = ZoomMtgEmbedded.createClient()
+      clientRef.current = client
 
       await client.init({
         zoomAppRoot: mountRef.current,
@@ -59,15 +48,15 @@ export function useZoomMeeting(config) {
             chat: { popper: { disableDraggable: true } },
           },
         },
-      });
+      })
 
-      console.log("✅ SDK Meeting Embedded inicializado");
+      console.log("✅ SDK Meeting Embedded inicializado")
 
-      const signature = urlParams.get('signature');
-      
+      const signature = urlParams.get("signature")
+
       if (!signature) {
-        console.error("❌ No signature found in URL params");
-        throw new Error("❌ No se encontró firma en los parámetros de la URL");
+        console.error("❌ No signature found in URL params")
+        throw new Error("❌ No se encontró firma en los parámetros de la URL")
       }
 
       await client.join({
@@ -75,43 +64,36 @@ export function useZoomMeeting(config) {
         meetingNumber,
         password,
         userName,
-      });
+        role: role,
+      })
 
-      console.log("✅ Alumno unido correctamente al meeting");
+      console.log(`✅ Usuario unido correctamente al meeting como ${role === 1 ? "HOST" : "PARTICIPANTE"}`)
 
-      let myUserId = null;
+      let myUserId = null
       if (client.getCurrentUser) {
         try {
-          const me = await client.getCurrentUser();
-          myUserId = me?.userId;
+          const me = await client.getCurrentUser()
+          myUserId = me?.userId
         } catch {
-          console.warn("⚠️ No se pudo obtener el userId local");
+          console.warn("⚠️ No se pudo obtener el userId local")
         }
       }
 
       if (onSetupMonitoring) {
-        onSetupMonitoring(client, myUserId);
+        onSetupMonitoring(client, myUserId)
       }
 
       if (onJoined) {
-        onJoined();
+        onJoined()
       }
     } catch (error) {
-      console.error("❌ Error al unirse al meeting:", error);
-      setJoined(false);
+      console.error("❌ Error al unirse al meeting:", error)
+      setJoined(false)
       if (onError) {
-        onError(error);
+        onError(error)
       }
     }
-  }, [
-    meetingNumber,
-    password,
-    role,
-    userName,
-    onJoined,
-    onError,
-    onSetupMonitoring,
-  ]);
+  }, [meetingNumber, password, role, userName, onJoined, onError, onSetupMonitoring])
 
   return {
     mountRef,
@@ -119,5 +101,5 @@ export function useZoomMeeting(config) {
     joined,
     setJoined,
     joinMeeting,
-  };
+  }
 }

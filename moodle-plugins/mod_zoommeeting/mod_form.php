@@ -34,10 +34,6 @@ class mod_zoommeeting_mod_form extends moodleform_mod {
         $mform->addElement('text', 'password', get_string('password', 'mod_zoommeeting'), ['size' => '20']);
         $mform->setType('password', PARAM_TEXT);
         
-        $mform->addElement('text', 'username', get_string('username', 'mod_zoommeeting'), ['size' => '30']);
-        $mform->setType('username', PARAM_TEXT);
-        $mform->setDefault('username', fullname($USER));
-        
         // Monitoring settings
         $mform->addElement('header', 'monitoringsettings', 
             html_writer::tag('div', 
@@ -77,6 +73,23 @@ class mod_zoommeeting_mod_form extends moodleform_mod {
         $mform->addElement('advcheckbox', 'kicknomic', get_string('kicknomic', 'mod_zoommeeting'));
         $mform->setDefault('kicknomic', 0);
         $mform->addHelpButton('kicknomic', 'kicknomic', 'mod_zoommeeting');
+
+        // Max reconnects
+        $mform->addElement('text', 'maxreconnects', get_string('maxreconnects', 'mod_zoommeeting'), ['size' => '5']);
+        $mform->setType('maxreconnects', PARAM_INT);
+        $mform->setDefault('maxreconnects', 3);
+        $mform->addHelpButton('maxreconnects', 'maxreconnects', 'mod_zoommeeting');
+
+        // Kick timer duration
+        $mform->addElement('text', 'kicktimerduration', get_string('kicktimerduration', 'mod_zoommeeting'), ['size' => '5']);
+        $mform->setType('kicktimerduration', PARAM_INT);
+        $mform->setDefault('kicktimerduration', 120);
+        $mform->addHelpButton('kicktimerduration', 'kicktimerduration', 'mod_zoommeeting');
+
+        // Kick on noise
+        $mform->addElement('advcheckbox', 'kickonnoise', get_string('kickonnoise', 'mod_zoommeeting'));
+        $mform->setDefault('kickonnoise', 0);
+        $mform->addHelpButton('kickonnoise', 'kickonnoise', 'mod_zoommeeting');
         
         // Standard elements
         $this->standard_coursemodule_elements();

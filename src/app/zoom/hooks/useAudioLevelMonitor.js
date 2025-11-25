@@ -1,4 +1,6 @@
-import { useRef, useState, useEffect, useCallback } from "react";
+"use client"
+
+import { useRef, useState, useEffect, useCallback } from "react"
 
 /**
  * Hook para monitorear el nivel de audio del micrófono
@@ -12,120 +14,118 @@ export function useAudioLevelMonitor(stream, options = {}) {
   const {
     noiseThreshold = 30, // Umbral de ruido (0-100)
     noiseDuration = 1000, // 3 segundos de ruido excesivo
-  } = options;
+  } = options
 
-  const [audioLevel, setAudioLevel] = useState(0);
-  const [isNoisy, setIsNoisy] = useState(false);
-  const [noisyTime, setNoisyTime] = useState(0);
+  const [audioLevel, setAudioLevel] = useState(0)
+  const [isNoisy, setIsNoisy] = useState(false)
+  const [noisyTime, setNoisyTime] = useState(0)
 
-  const audioContextRef = useRef(null);
-  const analyserRef = useRef(null);
-  const sourceRef = useRef(null);
-  const animationFrameRef = useRef(null);
-  const noisyStartTimeRef = useRef(null);
+  const audioContextRef = useRef(null)
+  const analyserRef = useRef(null)
+  const sourceRef = useRef(null)
+  const animationFrameRef = useRef(null)
+  const noisyStartTimeRef = useRef(null)
 
   const startMonitoring = useCallback(() => {
-    if (!stream) return;
+    if (!stream) return
 
     try {
       // Crear contexto de audio
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      audioContextRef.current = new AudioContext();
+      const AudioContext = window.AudioContext || window.webkitAudioContext
+      audioContextRef.current = new AudioContext()
 
       // Crear analizador
-      analyserRef.current = audioContextRef.current.createAnalyser();
-      analyserRef.current.fftSize = 256;
-      analyserRef.current.smoothingTimeConstant = 0.8;
+      analyserRef.current = audioContextRef.current.createAnalyser()
+      analyserRef.current.fftSize = 256
+      analyserRef.current.smoothingTimeConstant = 0.8
 
       // Conectar stream al analizador
-      sourceRef.current =
-        audioContextRef.current.createMediaStreamSource(stream);
-      sourceRef.current.connect(analyserRef.current);
+      sourceRef.current = audioContextRef.current.createMediaStreamSource(stream)
+      sourceRef.current.connect(analyserRef.current)
 
       // Iniciar análisis
-      analyzeAudio();
+      analyzeAudio()
     } catch (err) {
-      console.error("Error al iniciar monitoreo de audio:", err);
+      console.error("Error al iniciar monitoreo de audio:", err)
     }
-  }, [stream]);
+  }, [stream])
 
   const analyzeAudio = () => {
-    if (!analyserRef.current) return;
+    if (!analyserRef.current) return
 
-    const bufferLength = analyserRef.current.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
+    const bufferLength = analyserRef.current.frequencyBinCount
+    const dataArray = new Uint8Array(bufferLength)
 
     const checkLevel = () => {
-      analyserRef.current.getByteFrequencyData(dataArray);
+      analyserRef.current.getByteFrequencyData(dataArray)
 
       // Calcular nivel promedio (0-255) y convertir a 0-100
-      const average =
-        dataArray.reduce((sum, value) => sum + value, 0) / bufferLength;
-      const level = Math.round((average / 255) * 100);
+      const average = dataArray.reduce((sum, value) => sum + value, 0) / bufferLength
+      const level = Math.round((average / 255) * 100)
 
-      setAudioLevel(level);
+      setAudioLevel(level)
 
       // Detectar ruido excesivo
       if (level > noiseThreshold) {
         if (!noisyStartTimeRef.current) {
-          noisyStartTimeRef.current = Date.now();
+          noisyStartTimeRef.current = Date.now()
         }
 
-        const elapsed = Date.now() - noisyStartTimeRef.current;
-        setNoisyTime(elapsed);
+        const elapsed = Date.now() - noisyStartTimeRef.current
+        setNoisyTime(elapsed)
 
         if (elapsed >= noiseDuration) {
-          setIsNoisy(true);
+          setIsNoisy(true)
         }
       } else {
-        noisyStartTimeRef.current = null;
-        setNoisyTime(0);
-        setIsNoisy(false);
+        noisyStartTimeRef.current = null
+        setNoisyTime(0)
+        setIsNoisy(false)
       }
 
-      animationFrameRef.current = requestAnimationFrame(checkLevel);
-    };
+      animationFrameRef.current = requestAnimationFrame(checkLevel)
+    }
 
-    checkLevel();
-  };
+    checkLevel()
+  }
 
   const stopMonitoring = useCallback(() => {
     if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
+      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = null
     }
 
     if (sourceRef.current) {
-      sourceRef.current.disconnect();
-      sourceRef.current = null;
+      sourceRef.current.disconnect()
+      sourceRef.current = null
     }
 
     if (audioContextRef.current) {
-      audioContextRef.current.close();
-      audioContextRef.current = null;
+      audioContextRef.current.close()
+      audioContextRef.current = null
     }
 
-    analyserRef.current = null;
-    noisyStartTimeRef.current = null;
-    setAudioLevel(0);
-    setIsNoisy(false);
-    setNoisyTime(0);
-  }, []);
+    analyserRef.current = null
+    noisyStartTimeRef.current = null
+    setAudioLevel(0)
+    setIsNoisy(false)
+    setNoisyTime(0)
+  }, [])
 
   useEffect(() => {
     if (stream) {
-      startMonitoring();
+      startMonitoring()
     }
 
     return () => {
-      stopMonitoring();
-    };
-  }, [stream, startMonitoring, stopMonitoring]);
+      stopMonitoring()
+    }
+  }, [stream, startMonitoring, stopMonitoring])
 
   return {
     audioLevel, // Nivel actual (0-100)
     isNoisy, // Si está haciendo mucho ruido
     noisyTime, // Tiempo en ms que ha estado ruidoso
     stopMonitoring,
-  };
+  }
 }
