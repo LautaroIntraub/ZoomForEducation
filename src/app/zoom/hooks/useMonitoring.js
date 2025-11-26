@@ -20,7 +20,7 @@ export function useMonitoring(verifyMediaAccess) {
 
             if (camApagada || micApagado) {
               console.warn("🚨 Se detectó cámara o micrófono apagados")
-              setWarning("⚠️ Debes mantener cámara y micrófono encendidos o serás removido.")
+              setWarning("⚠️ Mantene micrófono y cámara encendidos o serás enviado a sala de espera.")
 
               clearTimeout(timeoutIdRef.current)
               timeoutIdRef.current = setTimeout(async () => {

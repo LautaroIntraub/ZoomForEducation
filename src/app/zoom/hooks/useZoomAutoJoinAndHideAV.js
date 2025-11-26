@@ -6,44 +6,57 @@ export function useZoomAutoJoinAndHideAV(joined) {
   useEffect(() => {
     if (!joined) return
 
-    let tries = 0
-    const maxTries = 40 
+    const BUTTONS_TO_HIDE = [
+      'button[title="Silenciar"]',
+      'button[title="Cancelar silenciar"]',
+      'button[title="Parar el vídeo"]',
+      'button[title="Ajustes de audio"]',
+      'button[title="Configuración del video…"]',
+      'button[title="Información sobre la reunión"]',
+      'button[title="Salir"]'
+    ]
 
-    const interval = setInterval(() => {
-      tries++
+    function hideButtons() {
+      BUTTONS_TO_HIDE.forEach((selector) => {
+        const btn = document.querySelector(selector)
+        if (btn) {
+          btn.style.display = "none"
+        }
+      })
+    }
 
-      // 1) Buscar botones iniciales (antes de cambiar el título)
-      const audioInitBtn = document.querySelector('button[title="Audio"]')
-      const videoInitBtn = document.querySelector('button[title="Iniciar el vídeo"]')
+    let audioClicked = false
+    let videoClicked = false
 
-      if (audioInitBtn) {
-        audioInitBtn.click()
+    const clickInterval = setInterval(() => {
+      if (!audioClicked) {
+        const audioBtn = document.querySelector('button[title="Audio"]')
+        if (audioBtn) {
+          audioBtn.click()
+          audioClicked = true
+        }
       }
 
-      if (videoInitBtn) {
-        videoInitBtn.click()
+      if (!videoClicked) {
+        const videoBtn = document.querySelector('button[title="Iniciar el vídeo"]')
+        if (videoBtn) {
+          videoBtn.click()
+          videoClicked = true
+        }
       }
 
-      // 2) Buscar botones ya en estado "activo"
-      const audioActiveBtn = document.querySelector(
-        'button[title="Silenciar"], button[title="Cancelar silenciar"]'
-      )
-      const videoActiveBtn = document.querySelector('button[title="Parar el vídeo"]')
-
-      // 3) Ocultarlos cuando ya están en esos estados
-      if (audioActiveBtn) {
-        audioActiveBtn.style.display = "none"
-      }
-      if (videoActiveBtn) {
-        videoActiveBtn.style.display = "none"
-      }
-
-      // 4) Si ya los encontramos y ocultamos, o intentamos muchas veces, paramos
-      if ((audioActiveBtn && videoActiveBtn) || tries >= maxTries) {
-        clearInterval(interval)
+      if (audioClicked && videoClicked) {
+        clearInterval(clickInterval)
       }
     }, 400)
 
-    return () => clearInterval(interval)
+    const hideInterval = setInterval(() => {
+      hideButtons()
+    }, 3000)
+
+    return () => {
+      clearInterval(clickInterval)
+      clearInterval(hideInterval)
+    }
   }, [joined])
 }

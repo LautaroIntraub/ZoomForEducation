@@ -1,7 +1,6 @@
 "use client"
 
 import { VideoPreview } from "./VideoPreview"
-import { MediaControls } from "./MediaControls"
 import { JoinButton } from "./JoinButton"
 import { KickWarning } from "./KickWarning"
 import { AudioLevelIndicator } from "./AudioLevelIndicator"
@@ -74,7 +73,6 @@ export function WaitingRoom({
         <>
           <VideoPreview videoRef={videoPreviewRef} />
 
-          <MediaControls camOn={camOn} muted={muted} onToggleCamera={onToggleCamera} onToggleMic={onToggleMic} />
 
           {/* Mostrar indicador de audio si está habilitado */}
           {showAudioMonitor && audioLevel !== undefined && (

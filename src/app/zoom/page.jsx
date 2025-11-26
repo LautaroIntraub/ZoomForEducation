@@ -177,6 +177,26 @@ export default function ZoomPageWithAudio() {
     },
   })
 
+const handleLeaveMeeting = async () => {
+    try {
+      if (clientRef.current) {
+        await clientRef.current.leaveMeeting()
+        if (clientRef.current.close) {
+          clientRef.current.close()
+        }
+      }
+    } catch (e) {
+      console.error("Error al salir de la reunión:", e)
+    } finally {
+      setJoined(false)
+      setZoomJoined(false)
+      setWasKicked(false)
+      setReason("user-leave")
+      resetStrikes()
+      verifyMediaAccess()
+    }
+  }
+
   const handleJoinFromWaitingRoom = async () => {
     if (hasExceededReconnects) {
       setReason("max-reconnects")
@@ -301,7 +321,28 @@ export default function ZoomPageWithAudio() {
           />
         </>
       )}
-
+      
+      {zoomJoined && (
+        <button
+          onClick={handleLeaveMeeting}
+          style={{
+            position: "absolute",
+            top: 50,
+            right: 16,
+            padding: "8px 16px",
+            backgroundColor: "#ff4b4b",
+            borderRadius: 999,
+            border: "none",
+            color: "#fff",
+            cursor: "pointer",
+            fontWeight: 600,
+            zIndex: 9999,
+          }}
+        >
+          Salir
+        </button>
+      )}
+      
       <ReconnectionBadge count={reconnectCount} max={maxReconnects} />
     </div>
   )
