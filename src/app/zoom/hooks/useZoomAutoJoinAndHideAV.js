@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { useEffect } from "react"
+import { useEffect } from "react";
 
 export function useZoomAutoJoinAndHideAV(joined) {
   useEffect(() => {
-    if (!joined) return
+    if (!joined) return;
 
     const BUTTONS_TO_HIDE = [
       'button[title="Silenciar"]',
@@ -13,50 +13,52 @@ export function useZoomAutoJoinAndHideAV(joined) {
       'button[title="Ajustes de audio"]',
       'button[title="Configuración del video…"]',
       'button[title="Información sobre la reunión"]',
-      'button[title="Salir"]'
-    ]
+      'button[title="Salir"]',
+    ];
 
     function hideButtons() {
       BUTTONS_TO_HIDE.forEach((selector) => {
-        const btn = document.querySelector(selector)
+        const btn = document.querySelector(selector);
         if (btn) {
-          btn.style.display = "none"
+          //btn.style.display = "none"
         }
-      })
+      });
     }
 
-    let audioClicked = false
-    let videoClicked = false
+    let audioClicked = false;
+    let videoClicked = false;
 
     const clickInterval = setInterval(() => {
       if (!audioClicked) {
-        const audioBtn = document.querySelector('button[title="Audio"]')
+        const audioBtn = document.querySelector('button[title="Audio"]');
         if (audioBtn) {
-          audioBtn.click()
-          audioClicked = true
+          audioBtn.click();
+          audioClicked = true;
         }
       }
 
       if (!videoClicked) {
-        const videoBtn = document.querySelector('button[title="Iniciar el vídeo"]')
+        const videoBtn = document.querySelector(
+          'button[title="Iniciar el vídeo"]'
+        );
         if (videoBtn) {
-          videoBtn.click()
-          videoClicked = true
+          videoBtn.click();
+          videoClicked = true;
         }
       }
 
       if (audioClicked && videoClicked) {
-        clearInterval(clickInterval)
+        clearInterval(clickInterval);
       }
-    }, 400)
+    }, 400);
 
     const hideInterval = setInterval(() => {
-      hideButtons()
-    }, 3000)
+      hideButtons();
+    }, 3000);
 
     return () => {
-      clearInterval(clickInterval)
-      clearInterval(hideInterval)
-    }
-  }, [joined])
+      clearInterval(clickInterval);
+      clearInterval(hideInterval);
+    };
+  }, [joined]);
 }

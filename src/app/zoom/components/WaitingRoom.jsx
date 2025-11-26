@@ -1,10 +1,36 @@
-"use client"
+"use client";
 
-import { VideoPreview } from "./VideoPreview"
-import { JoinButton } from "./JoinButton"
-import { KickWarning } from "./KickWarning"
-import { AudioLevelIndicator } from "./AudioLevelIndicator"
+import { VideoPreview } from "./VideoPreview";
+import { JoinButton } from "./JoinButton";
+import { KickWarning } from "./KickWarning";
+import { AudioLevelIndicator } from "./AudioLevelIndicator";
+import { UI_STYLES, UI_MESSAGES, KICK_REASONS } from "../constants";
 
+/**
+ * Sala de espera con verificación de medios
+ * Permite al usuario verificar cámara y micrófono antes de unirse
+ *
+ * @param {Object} props - Props del componente
+ * @param {boolean} props.checking - Si está verificando permisos
+ * @param {string|null} props.error - Error de verificación
+ * @param {boolean} props.canJoin - Si puede unirse
+ * @param {React.RefObject} props.videoPreviewRef - Ref del video
+ * @param {boolean} props.camOn - Si la cámara está encendida
+ * @param {boolean} props.muted - Si el micrófono está muteado
+ * @param {boolean} props.wasKicked - Si fue expulsado
+ * @param {Function} props.onToggleCamera - Toggle de cámara
+ * @param {Function} props.onToggleMic - Toggle de micrófono
+ * @param {Function} props.onJoinMeeting - Callback para unirse
+ * @param {Function} props.onRetry - Callback para reintentar
+ * @param {string} props.mm - Minutos del timer
+ * @param {string} props.ss - Segundos del timer
+ * @param {number} props.progressPct - Porcentaje de progreso
+ * @param {number} props.audioLevel - Nivel de audio (0-100)
+ * @param {boolean} props.isNoisy - Si hay ruido excesivo
+ * @param {number} props.noisyTime - Tiempo de ruido en ms
+ * @param {boolean} props.showAudioMonitor - Si mostrar monitor de audio
+ * @param {string|null} props.reason - Razón de expulsión/bloqueo
+ */
 export function WaitingRoom({
   checking,
   error,
@@ -20,14 +46,13 @@ export function WaitingRoom({
   mm,
   ss,
   progressPct,
-  // Audio monitoring props (opcionales)
   audioLevel,
   isNoisy,
   noisyTime,
   showAudioMonitor = false,
   reason,
 }) {
-  const showMaxReconnectMsg = reason === "max-reconnects"
+  const showMaxReconnectMsg = reason === KICK_REASONS.MAX_RECONNECTS;
 
   return (
     <div
@@ -38,18 +63,20 @@ export function WaitingRoom({
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        background: "#111",
+        background: UI_STYLES.COLORS.DARK,
         zIndex: 2,
         padding: 20,
         textAlign: "center",
       }}
     >
-      <h2 style={{ marginBottom: 20, fontSize: 22 }}>🧑‍💻 Sala de verificación previa</h2>
+      <h2 style={{ marginBottom: 20, fontSize: 22 }}>
+        {UI_MESSAGES.WAITING_ROOM.TITLE}
+      </h2>
 
-      {checking && <p>Verificando cámara y micrófono...</p>}
+      {checking && <p>{UI_MESSAGES.WAITING_ROOM.CHECKING}</p>}
 
       {error && (
-        <p style={{ color: "red", marginBottom: 10 }}>
+        <p style={{ color: UI_STYLES.COLORS.DANGER, marginBottom: 10 }}>
           {error}
           <br />
           <button
@@ -57,14 +84,15 @@ export function WaitingRoom({
             style={{
               marginTop: 10,
               padding: "8px 18px",
-              backgroundColor: "#007bff",
-              color: "#fff",
+              backgroundColor: UI_STYLES.COLORS.INFO,
+              color: UI_STYLES.COLORS.LIGHT,
               border: "none",
               borderRadius: 6,
               cursor: "pointer",
+              transition: "background 0.2s ease",
             }}
           >
-            Reintentar
+            {UI_MESSAGES.WAITING_ROOM.RETRY_BUTTON}
           </button>
         </p>
       )}
@@ -73,10 +101,13 @@ export function WaitingRoom({
         <>
           <VideoPreview videoRef={videoPreviewRef} />
 
-
           {/* Mostrar indicador de audio si está habilitado */}
           {showAudioMonitor && audioLevel !== undefined && (
-            <AudioLevelIndicator audioLevel={audioLevel} isNoisy={isNoisy} noisyTime={noisyTime} />
+            <AudioLevelIndicator
+              audioLevel={audioLevel}
+              isNoisy={isNoisy}
+              noisyTime={noisyTime}
+            />
           )}
 
           {showMaxReconnectMsg && (
@@ -91,16 +122,21 @@ export function WaitingRoom({
                 maxWidth: 520,
               }}
             >
-              <strong>⚠️ No podés ingresar:</strong> superaste la <strong>máxima cantidad de reconexiones</strong>{" "}
-              permitidas. Si creés que es un error, contactá al docente para restablecer tu acceso.
+              <strong>
+                ⚠️ {UI_MESSAGES.WAITING_ROOM.MAX_RECONNECT_WARNING}
+              </strong>
             </div>
           )}
 
-          {!showMaxReconnectMsg && <JoinButton camOn={camOn} muted={muted} onClick={onJoinMeeting} />}
+          {!showMaxReconnectMsg && (
+            <JoinButton camOn={camOn} muted={muted} onClick={onJoinMeeting} />
+          )}
 
-          {wasKicked && <KickWarning mm={mm} ss={ss} progressPct={progressPct} />}
+          {wasKicked && (
+            <KickWarning mm={mm} ss={ss} progressPct={progressPct} />
+          )}
         </>
       )}
     </div>
-  )
+  );
 }

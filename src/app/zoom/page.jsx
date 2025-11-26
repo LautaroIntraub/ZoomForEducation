@@ -1,62 +1,64 @@
-"use client"
+"use client";
 
-import { useEffect, useState, useRef } from "react"
-import { useMediaAccessWithAudio } from "./hooks/useMediaAccessWithAudio"
-import { useKickTimer } from "./hooks/useKickTimer"
-import { useMonitoring } from "./hooks/useMonitoring"
-import { useStrikeSystem } from "./hooks/useStrikeSystem"
-import { WaitingRoom } from "./components/WaitingRoom"
-import { MeetingWarning } from "./components/MeetingWarning"
-import { ZoomContainer } from "./components/ZoomContainer"
-import { InMeetingAudioAlert } from "./components/InMeetingAudioAlert"
-import { InMeetingAudioIndicator } from "./components/InMeetingAudioIndicator"
-import { StrikeIndicator } from "./components/StrikeIndicator"
-import { StrikeNotification } from "./components/StrikeNotification"
-import { useReconnectionLimit, ReconnectionBadge } from "./hooks/useReconnectionLimit"
-import { useZoomMeeting } from "./hooks/useZoomMeeting"
-import { useInMeetingAudioMonitor } from "./hooks/useInMeetingAudioMonitor"
-import { useZoomAutoJoinAndHideAV } from "./hooks/useZoomAutoJoinAndHideAV"
-import { SetupLoading } from "./components/SetupLoading"
+import { useEffect, useState, useRef, useReducer, useCallback } from "react";
+import { useMediaAccessWithAudio } from "./hooks/useMediaAccessWithAudio";
+import { useKickTimer } from "./hooks/useKickTimer";
+import { useMonitoring } from "./hooks/useMonitoring";
+import { useStrikeSystem } from "./hooks/useStrikeSystem";
+import { WaitingRoom } from "./components/WaitingRoom";
+import { MeetingWarning } from "./components/MeetingWarning";
+import { ZoomContainer } from "./components/ZoomContainer";
+import { InMeetingAudioAlert } from "./components/InMeetingAudioAlert";
+import { InMeetingAudioIndicator } from "./components/InMeetingAudioIndicator";
+import { StrikeIndicator } from "./components/StrikeIndicator";
+import { StrikeNotification } from "./components/StrikeNotification";
+import {
+  useReconnectionLimit,
+  ReconnectionBadge,
+} from "./hooks/useReconnectionLimit";
+import { useZoomMeeting } from "./hooks/useZoomMeeting";
+import { useInMeetingAudioMonitor } from "./hooks/useInMeetingAudioMonitor";
+import { useZoomAutoJoinAndHideAV } from "./hooks/useZoomAutoJoinAndHideAV";
+import { SetupLoading } from "./components/SetupLoading";
+import {
+  DEFAULT_VALUES,
+  TIMERS,
+  KICK_REASONS,
+  ERROR_MESSAGES,
+} from "./constants";
+import { parseUrlParams } from "./utils/urlParamsUtils";
+import {
+  meetingReducer,
+  initialMeetingState,
+  MEETING_ACTIONS,
+} from "./reducers/meetingReducer";
 
 export default function ZoomPageWithAudio() {
-  const [warning, setWarning] = useState(null)
-  const [wasKicked, setWasKicked] = useState(false)
-  const [showAudioDetails, setShowAudioDetails] = useState(false)
-  const [currentStrike, setCurrentStrike] = useState(null)
-  const [urlParams, setUrlParams] = useState(null)
-  const [joined, setJoined] = useState(false)
-  const [hasJoinedOnce, setHasJoinedOnce] = useState(false)
-  const [reason, setReason] = useState(null)
-  const [showSetupLoading, setShowSetupLoading] = useState(false)
-  const clientRef = useRef(null)
-  const setZoomJoinedRef = useRef(null)
+  const [state, dispatch] = useReducer(meetingReducer, initialMeetingState);
+  const [urlParams, setUrlParams] = useState(null);
+  const [paramError, setParamError] = useState(null);
+  const clientRef = useRef(null);
+  const setZoomJoinedRef = useRef(null);
+  const isVerifyingRef = useRef(false); // Flag para evitar verificaciones simultáneas
+  const hasInitializedMediaRef = useRef(false); // Flag para inicialización única
 
-  useZoomAutoJoinAndHideAV(joined)
+  useZoomAutoJoinAndHideAV(state.joined);
 
+  // ==================== INICIALIZACIÓN ====================
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const urlString = window.location.href.replace(/&amp;/g, "&")
-      const url = new URL(urlString)
-      const params = new URLSearchParams(url.search)
-
-      setUrlParams({
-        meetingNumber: params.get("meetingNumber") || process.env.NEXT_PUBLIC_MEETING_NUMBER || "5497286803",
-        password: params.get("password") || process.env.NEXT_PUBLIC_MEETING_PASSWORD || "Zpfx3f",
-        userName: params.get("userName") || process.env.NEXT_PUBLIC_USER_NAME || "Alumno vigilado",
-        signature: params.get("signature"),
-        sdkKey: params.get("sdkKey"),
-        zoomRole: Number.parseInt(params.get("zoomRole") || "0", 10),
-        enableStrikes: params.get("enableStrikes") === "1",
-        maxStrikes: Number.parseInt(params.get("maxStrikes") || "3", 10),
-        noiseThreshold: Number.parseInt(params.get("noiseThreshold") || "60", 10),
-        kickNoCamera: params.get("kickNoCamera") === "1",
-        kickNoMic: params.get("kickNoMic") === "1",
-        maxReconnects: Number.parseInt(params.get("maxReconnects") || "3", 10),
-        kickTimerDuration: Number.parseInt(params.get("kickTimerDuration") || "120", 10),
-        kickOnNoise: params.get("kickOnNoise") === "1",
-      })
+      try {
+        const urlString = window.location.href.replace(/&amp;/g, "&");
+        const url = new URL(urlString);
+        const parsedParams = parseUrlParams(url);
+        setUrlParams(parsedParams);
+      } catch (error) {
+        console.error("❌ Error al parsear parámetros de URL:", error);
+        setParamError(error.message);
+        dispatch({ type: MEETING_ACTIONS.SET_WARNING, payload: error.message });
+      }
     }
-  }, [])
+  }, []);
 
   const {
     count: reconnectCount,
@@ -68,7 +70,7 @@ export default function ZoomPageWithAudio() {
   } = useReconnectionLimit({
     meetingId: urlParams?.meetingNumber || "default",
     max: urlParams?.maxReconnects || 3,
-  })
+  });
 
   const {
     videoPreviewRef,
@@ -87,12 +89,98 @@ export default function ZoomPageWithAudio() {
   } = useMediaAccessWithAudio({
     noiseThreshold: urlParams?.noiseThreshold || 60,
     noiseDuration: 3000,
-  })
+  });
 
-  const { setupMonitoring } = useMonitoring(verifyMediaAccess)
+  // ==================== CALLBACKS ESTABILIZADOS ====================
+  const handleKick = useCallback((reason) => {
+    dispatch({ type: MEETING_ACTIONS.KICKED, payload: reason });
+  }, []);
 
-  const { mm, ss, progressPct, cleanupHomeTimers } = useKickTimer(joined, wasKicked)
+  const handleWarning = useCallback((message) => {
+    dispatch({ type: MEETING_ACTIONS.SET_WARNING, payload: message });
+  }, []);
 
+  /**
+   * Wrapper seguro para verifyMediaAccess que previene llamadas simultáneas
+   */
+  const safeVerifyMediaAccess = useCallback(async () => {
+    // Evitar verificaciones simultáneas
+    if (isVerifyingRef.current) {
+      console.log("⏳ Verificación ya en progreso, omitiendo...");
+      return;
+    }
+
+    try {
+      isVerifyingRef.current = true;
+      await verifyMediaAccess();
+    } finally {
+      isVerifyingRef.current = false;
+    }
+  }, [verifyMediaAccess]);
+
+  // Hook de monitoreo - SOLO sistema de strikes
+  const { setupMonitoring } = useMonitoring(safeVerifyMediaAccess, {
+    strikeTimeout: 5000, // 5 segundos antes de dar tarjeta amarilla
+  });
+
+  const { mm, ss, progressPct, cleanupHomeTimers } = useKickTimer(
+    state.joined,
+    state.wasKicked
+  );
+
+  // ==================== SISTEMA DE STRIKES ====================
+  // IMPORTANTE: Debe estar ANTES de useZoomMeeting para que addYellowCard esté disponible
+  const {
+    yellowCards,
+    redCards,
+    addYellowCard,
+    resetStrikes,
+    isOneCautionAway,
+  } = useStrikeSystem({
+    yellowCardsForRed: urlParams?.maxStrikes || DEFAULT_VALUES.MAX_STRIKES,
+    onYellowCard: (strike) => {
+      if (!urlParams?.enableStrikes) return;
+      console.warn("🟨 Tarjeta amarilla recibida:", strike);
+      dispatch({ type: MEETING_ACTIONS.SET_STRIKE, payload: strike });
+      dispatch({
+        type: MEETING_ACTIONS.SET_WARNING,
+        payload: ERROR_MESSAGES.YELLOW_CARD(strike.reason),
+      });
+      setTimeout(
+        () => dispatch({ type: MEETING_ACTIONS.CLEAR_WARNING }),
+        TIMERS.WARNING_DURATION
+      );
+    },
+    onRedCard: async (strike) => {
+      console.error("🟥 TARJETA ROJA RECIBIDA → Iniciando expulsión:", strike);
+      dispatch({ type: MEETING_ACTIONS.SET_STRIKE, payload: strike });
+      dispatch({
+        type: MEETING_ACTIONS.SET_WARNING,
+        payload: ERROR_MESSAGES.RED_CARD,
+      });
+
+      setTimeout(async () => {
+        try {
+          console.warn("🚫 Expulsando usuario por tarjeta roja...");
+          if (clientRef.current) {
+            await clientRef.current.leaveMeeting();
+            if (clientRef.current.close) clientRef.current.close();
+          }
+          setZoomJoined(false);
+          dispatch({
+            type: MEETING_ACTIONS.KICKED,
+            payload: KICK_REASONS.STRIKE,
+          });
+          console.log("✅ Usuario expulsado exitosamente");
+          safeVerifyMediaAccess();
+        } catch (error) {
+          console.error("❌ Error al expulsar por tarjeta roja:", error);
+        }
+      }, TIMERS.RED_CARD_DELAY);
+    },
+  });
+
+  // ==================== ZOOM MEETING ====================
   const {
     mountRef,
     joined: zoomJoined,
@@ -101,32 +189,44 @@ export default function ZoomPageWithAudio() {
   } = useZoomMeeting({
     meetingNumber: urlParams?.meetingNumber || "",
     password: urlParams?.password || "",
-    role: urlParams?.zoomRole || 0,
-    userName: urlParams?.userName || "Alumno",
+    role: urlParams?.zoomRole || DEFAULT_VALUES.ZOOM_ROLE,
+    userName: urlParams?.userName || DEFAULT_VALUES.USER_NAME,
     signature: urlParams?.signature,
     sdkKey: urlParams?.sdkKey,
     onJoined: () => {
-      setJoined(true)
-      setHasJoinedOnce(true)
-      setWasKicked(false)
-      setReason(null)
-      cleanupHomeTimers()
-      stopPreview()
+      dispatch({ type: MEETING_ACTIONS.JOIN_MEETING });
+      cleanupHomeTimers();
+      stopPreview();
     },
     onError: (error) => {
-      console.error("Error joining meeting:", error)
-      setWarning(`Error al unirse: ${error.message}`)
-      setJoined(false)
+      console.error("❌ Error al unirse a la reunión:", error);
+      dispatch({
+        type: MEETING_ACTIONS.SET_WARNING,
+        payload: ERROR_MESSAGES.JOIN_ERROR(error.message),
+      });
+      dispatch({ type: MEETING_ACTIONS.LEAVE_MEETING });
     },
     onSetupMonitoring: (client, userId) => {
-      clientRef.current = client
-      setupMonitoring(client, userId, setWarning, setWasKicked, setJoined, setZoomJoinedRef.current)
+      clientRef.current = client;
+      setupMonitoring(
+        client,
+        userId,
+        handleWarning,
+        handleKick,
+        () => dispatch({ type: MEETING_ACTIONS.LEAVE_MEETING }),
+        setZoomJoinedRef.current,
+        addYellowCard // ✅ Conectar sistema de strikes con monitoreo
+      );
     },
-  })
+  });
 
   useEffect(() => {
-    setZoomJoinedRef.current = setZoomJoined
-  }, [setZoomJoined])
+    setZoomJoinedRef.current = setZoomJoined;
+  }, [setZoomJoined]);
+
+  // ==================== MONITOREO DE AUDIO EN REUNIÓN ====================
+  const lastNoiseStrikeRef = useRef(0); // Timestamp de última tarjeta por ruido
+  const NOISE_STRIKE_COOLDOWN = 30000; // 30 segundos entre tarjetas de ruido
 
   const {
     audioLevel: inMeetingAudioLevel,
@@ -136,137 +236,326 @@ export default function ZoomPageWithAudio() {
     noiseThreshold: urlParams?.noiseThreshold || 60,
     noiseDuration: 3000,
     onNoiseDetected: ({ audioLevel, noisyTime }) => {
-      if (urlParams?.kickOnNoise && inMeetingIsNoisy) {
-        addYellowCard("Ruido excesivo detectado")
+      // Solo si el sistema de strikes está habilitado y kickOnNoise=1
+      if (!urlParams?.enableStrikes || !urlParams?.kickOnNoise) return;
+
+      // Cooldown: Evitar múltiples tarjetas por el mismo incidente
+      const now = Date.now();
+      const timeSinceLastStrike = now - lastNoiseStrikeRef.current;
+
+      if (timeSinceLastStrike < NOISE_STRIKE_COOLDOWN) {
+        console.log(
+          `⏳ Cooldown activo para tarjeta de ruido (${Math.round(
+            (NOISE_STRIKE_COOLDOWN - timeSinceLastStrike) / 1000
+          )}s restantes)`
+        );
+        return;
       }
+
+      console.warn("🔊 Ruido excesivo sostenido detectado:", {
+        audioLevel,
+        noisyTime: `${(noisyTime / 1000).toFixed(1)}s`,
+        threshold: urlParams.noiseThreshold,
+      });
+
+      // Disparar tarjeta amarilla
+      addYellowCard(
+        `Ruido excesivo (${audioLevel}dB durante ${(noisyTime / 1000).toFixed(
+          1
+        )}s)`
+      );
+      lastNoiseStrikeRef.current = now;
     },
-  })
+  });
 
-  const audioLevel = zoomJoined ? inMeetingAudioLevel : previewAudioLevel
-  const isNoisy = zoomJoined ? inMeetingIsNoisy : previewIsNoisy
-  const noisyTime = zoomJoined ? inMeetingNoisyTime : previewNoisyTime
+  const audioLevel = zoomJoined ? inMeetingAudioLevel : previewAudioLevel;
+  const isNoisy = zoomJoined ? inMeetingIsNoisy : previewIsNoisy;
+  const noisyTime = zoomJoined ? inMeetingNoisyTime : previewNoisyTime;
 
-  const { yellowCards, redCards, addYellowCard, resetStrikes, isOneCautionAway } = useStrikeSystem({
-    yellowCardsForRed: urlParams?.maxStrikes || 3,
-    onYellowCard: (strike) => {
-      if (!urlParams?.enableStrikes) return
-      console.warn("🟨 Tarjeta amarilla recibida:", strike)
-      setCurrentStrike(strike)
-      setWarning(`⚠️ Tarjeta amarilla: ${strike.reason}`)
-      setTimeout(() => setWarning(null), 5000)
-    },
-    onRedCard: async (strike) => {
-      if (!urlParams?.enableStrikes) return
-      console.error("🟥 Tarjeta roja recibida:", strike)
-      setCurrentStrike(strike)
-      setWarning("🚫 TARJETA ROJA: Serás expulsado de la reunión")
-
-      setTimeout(async () => {
-        try {
-          if (clientRef.current) {
-            await clientRef.current.leaveMeeting()
-            if (clientRef.current.close) clientRef.current.close()
-          }
-          setJoined(false)
-          setZoomJoined(false)
-          setWasKicked(true)
-          setReason("strike")
-          verifyMediaAccess()
-        } catch (e) {
-          console.error("Error al expulsar:", e)
-        }
-      }, 3000)
-    },
-  })
-
-const handleLeaveMeeting = async () => {
+  // ==================== ACCIONES DE LA REUNIÓN ====================
+  const handleLeaveMeeting = useCallback(async () => {
     try {
       if (clientRef.current) {
-        await clientRef.current.leaveMeeting()
+        await clientRef.current.leaveMeeting();
         if (clientRef.current.close) {
-          clientRef.current.close()
+          clientRef.current.close();
         }
       }
-    } catch (e) {
-      console.error("Error al salir de la reunión:", e)
+    } catch (error) {
+      console.error("❌ Error al salir de la reunión:", error);
     } finally {
-      setJoined(false)
-      setZoomJoined(false)
-      setWasKicked(false)
-      setReason("user-leave")
-      resetStrikes()
-      verifyMediaAccess()
+      setZoomJoined(false);
+      dispatch({
+        type: MEETING_ACTIONS.LEAVE_MEETING,
+        payload: KICK_REASONS.USER_LEAVE,
+      });
+      resetStrikes();
+      safeVerifyMediaAccess();
     }
-  }
+  }, [resetStrikes, safeVerifyMediaAccess, setZoomJoined]);
 
-  const handleJoinFromWaitingRoom = async () => {
+  const handleJoinFromWaitingRoom = useCallback(async () => {
     if (hasExceededReconnects) {
-      setReason("max-reconnects")
-      setWarning("🔒 Límite de reconexiones alcanzado. Contactá al docente para restablecer tu acceso.")
-      return
+      dispatch({
+        type: MEETING_ACTIONS.KICKED,
+        payload: KICK_REASONS.MAX_RECONNECTS,
+      });
+      dispatch({
+        type: MEETING_ACTIONS.SET_WARNING,
+        payload: ERROR_MESSAGES.MAX_RECONNECTS,
+      });
+      return;
     }
 
     if (!canJoin) {
-      await verifyMediaAccess()
-      return
+      await safeVerifyMediaAccess();
+      return;
     }
 
-    if (hasJoinedOnce) {
-      registerReconnect()
+    if (state.hasJoinedOnce) {
+      registerReconnect();
     }
 
-    setShowSetupLoading(true)
-    await zoomJoinMeeting()
-  }
+    await zoomJoinMeeting();
+  }, [
+    hasExceededReconnects,
+    canJoin,
+    state.hasJoinedOnce,
+    registerReconnect,
+    safeVerifyMediaAccess,
+    zoomJoinMeeting,
+  ]);
 
-useEffect(() => {
-  if (!joined || !showSetupLoading) return
-
-  const timeoutId = setTimeout(() => {
-    setShowSetupLoading(false)
-  }, 6000) // 5 segundos
-
-  return () => clearTimeout(timeoutId)
-}, [joined, showSetupLoading])
-
+  // ==================== EFECTOS CONSOLIDADOS ====================
+  // Auto-ocultar setup loading después de unirse
   useEffect(() => {
-    if (wasKicked && !reason) {
-      setReason("media-off")
+    if (!state.joined || !state.showSetupLoading) return;
+
+    const timeoutId = setTimeout(() => {
+      dispatch({ type: MEETING_ACTIONS.HIDE_SETUP_LOADING });
+    }, TIMERS.SETUP_LOADING_DURATION);
+
+    return () => clearTimeout(timeoutId);
+  }, [state.joined, state.showSetupLoading]);
+
+  // Gestión de strikes: auto-dismiss y limpieza al salir/ser expulsado
+  useEffect(() => {
+    // Limpiar strike si salió o fue expulsado
+    if (!zoomJoined || state.wasKicked) {
+      if (state.currentStrike) {
+        dispatch({ type: MEETING_ACTIONS.CLEAR_STRIKE });
+      }
+      return;
     }
-  }, [wasKicked, reason])
 
-  useEffect(() => {
-    if (!currentStrike) return
-    const id = setTimeout(() => {
-      setCurrentStrike(null)
-    }, 5000)
-    return () => clearTimeout(id)
-  }, [currentStrike])
-
-  useEffect(() => {
-    if (!zoomJoined) {
-      setCurrentStrike(null)
+    // Auto-dismiss de notificación de strike después de 5 segundos
+    if (state.currentStrike) {
+      const timer = setTimeout(() => {
+        dispatch({ type: MEETING_ACTIONS.CLEAR_STRIKE });
+      }, TIMERS.STRIKE_NOTIFICATION_DURATION);
+      return () => clearTimeout(timer);
     }
-  }, [zoomJoined])
+  }, [zoomJoined, state.wasKicked, state.currentStrike]);
 
+  // Inicialización: verificar acceso a medios (solo una vez en el mount)
   useEffect(() => {
-    if (wasKicked) {
-      setCurrentStrike(null)
+    if (!hasInitializedMediaRef.current) {
+      hasInitializedMediaRef.current = true;
+      safeVerifyMediaAccess();
     }
-  }, [wasKicked])
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Cleanup al desmontar
   useEffect(() => {
-    verifyMediaAccess()
     return () => {
-      stopPreview()
-      cleanupHomeTimers()
-    }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+      stopPreview();
+      cleanupHomeTimers();
+    };
+  }, [stopPreview, cleanupHomeTimers]);
 
-  if (!urlParams) {
-    return <div style={{ color: "white", padding: "20px" }}>Cargando...</div>
-  }
+  // ==================== FUNCIONES DE RENDERIZADO ====================
+  /**
+   * Renderiza la pantalla de error de configuración
+   */
+  const renderErrorScreen = () => {
+    if (!paramError) return null;
 
+    return (
+      <div
+        style={{
+          width: "100vw",
+          height: "100vh",
+          backgroundColor: "#1a1a1a",
+          color: "#fff",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "40px",
+          textAlign: "center",
+        }}
+      >
+        <div style={{ fontSize: "48px", marginBottom: "20px" }}>⚠️</div>
+        <h1
+          style={{ fontSize: "24px", marginBottom: "16px", color: "#ff4b4b" }}
+        >
+          Error de Configuración
+        </h1>
+        <p style={{ maxWidth: "600px", lineHeight: "1.6", color: "#ccc" }}>
+          {paramError}
+        </p>
+      </div>
+    );
+  };
+
+  /**
+   * Renderiza la pantalla de carga inicial
+   */
+  const renderLoadingScreen = () => {
+    if (urlParams) return null;
+
+    return (
+      <div
+        style={{
+          width: "100vw",
+          height: "100vh",
+          backgroundColor: "#000",
+          color: "#fff",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontSize: "40px", marginBottom: "16px" }}>⏳</div>
+          <div>Cargando configuración...</div>
+        </div>
+      </div>
+    );
+  };
+
+  /**
+   * Renderiza la pantalla de setup mientras se carga Zoom
+   */
+  const renderSetupLoading = () => {
+    if (!zoomJoined || !state.showSetupLoading) return null;
+    return <SetupLoading />;
+  };
+
+  /**
+   * Renderiza la sala de espera (cuando no está en la reunión)
+   */
+  const renderWaitingRoom = () => {
+    if (zoomJoined) return null;
+
+    return (
+      <WaitingRoom
+        checking={checking}
+        error={error}
+        canJoin={canJoin}
+        videoPreviewRef={videoPreviewRef}
+        camOn={camOn}
+        muted={muted}
+        wasKicked={state.wasKicked}
+        onToggleCamera={toggleCamera}
+        onToggleMic={toggleMic}
+        onJoinMeeting={handleJoinFromWaitingRoom}
+        onRetry={verifyMediaAccess}
+        mm={mm}
+        ss={ss}
+        progressPct={progressPct}
+        showAudioMonitor={true}
+        audioLevel={audioLevel}
+        isNoisy={isNoisy}
+        noisyTime={noisyTime}
+        reason={state.reason}
+      />
+    );
+  };
+
+  /**
+   * Renderiza el sistema de strikes (si está habilitado)
+   */
+  const renderStrikesSystem = () => {
+    if (!urlParams.enableStrikes) return null;
+
+    return (
+      <>
+        {zoomJoined && (
+          <StrikeIndicator
+            yellowCards={yellowCards}
+            redCards={redCards}
+            isOneCautionAway={isOneCautionAway}
+            show={true}
+          />
+        )}
+        <StrikeNotification
+          strike={state.currentStrike}
+          onDismiss={() => dispatch({ type: MEETING_ACTIONS.CLEAR_STRIKE })}
+        />
+      </>
+    );
+  };
+
+  /**
+   * Renderiza los indicadores de audio durante la reunión
+   */
+  const renderInMeetingAudioMonitors = () => {
+    if (!zoomJoined) return null;
+
+    return (
+      <>
+        <InMeetingAudioIndicator
+          audioLevel={audioLevel}
+          isNoisy={isNoisy}
+          onClick={() =>
+            dispatch({ type: MEETING_ACTIONS.TOGGLE_AUDIO_DETAILS })
+          }
+        />
+        <InMeetingAudioAlert
+          audioLevel={audioLevel}
+          isNoisy={isNoisy}
+          noisyTime={noisyTime}
+          show={state.showAudioDetails || isNoisy}
+        />
+      </>
+    );
+  };
+
+  /**
+   * Renderiza el botón de salir de la reunión
+   */
+  const renderLeaveButton = () => {
+    if (!zoomJoined) return null;
+
+    return (
+      <button
+        onClick={handleLeaveMeeting}
+        style={{
+          position: "absolute",
+          top: 50,
+          right: 16,
+          padding: "8px 16px",
+          backgroundColor: "#ff4b4b",
+          borderRadius: 999,
+          border: "none",
+          color: "#fff",
+          cursor: "pointer",
+          fontWeight: 600,
+          zIndex: 9999,
+        }}
+      >
+        Salir
+      </button>
+    );
+  };
+
+  // ==================== RENDERIZADO PRINCIPAL ====================
+  // Early returns para estados especiales
+  if (paramError) return renderErrorScreen();
+  if (!urlParams) return renderLoadingScreen();
+
+  // Layout principal - sin lógica condicional anidada
   return (
     <div
       style={{
@@ -279,86 +568,16 @@ useEffect(() => {
     >
       <ZoomContainer mountRef={mountRef} joined={zoomJoined} />
 
-      {zoomJoined && showSetupLoading && <SetupLoading />}
+      {renderSetupLoading()}
+      {renderWaitingRoom()}
 
-      {!zoomJoined && (
-        <WaitingRoom
-          checking={checking}
-          error={error}
-          canJoin={canJoin}
-          videoPreviewRef={videoPreviewRef}
-          camOn={camOn}
-          muted={muted}
-          wasKicked={wasKicked}
-          onToggleCamera={toggleCamera}
-          onToggleMic={toggleMic}
-          onJoinMeeting={handleJoinFromWaitingRoom}
-          onRetry={verifyMediaAccess}
-          mm={mm}
-          ss={ss}
-          progressPct={progressPct}
-          showAudioMonitor={true}
-          audioLevel={audioLevel}
-          isNoisy={isNoisy}
-          noisyTime={noisyTime}
-          reason={reason}
-        />
-      )}
+      <MeetingWarning message={state.warning} />
 
-      <MeetingWarning message={warning} />
+      {renderStrikesSystem()}
+      {renderInMeetingAudioMonitors()}
+      {renderLeaveButton()}
 
-      {zoomJoined && urlParams.enableStrikes && (
-        <StrikeIndicator
-          yellowCards={yellowCards}
-          redCards={redCards}
-          isOneCautionAway={isOneCautionAway}
-          show={true}
-        />
-      )}
-
-      {urlParams.enableStrikes && (
-        <StrikeNotification strike={currentStrike} onDismiss={() => setCurrentStrike(null)} />
-      )}
-
-      {zoomJoined && (
-        <>
-          <InMeetingAudioIndicator
-            audioLevel={audioLevel}
-            isNoisy={isNoisy}
-            onClick={() => setShowAudioDetails(!showAudioDetails)}
-          />
-
-          <InMeetingAudioAlert
-            audioLevel={audioLevel}
-            isNoisy={isNoisy}
-            noisyTime={noisyTime}
-            show={showAudioDetails || isNoisy}
-          />
-        </>
-      )}
-      
-      {zoomJoined && (
-        <button
-          onClick={handleLeaveMeeting}
-          style={{
-            position: "absolute",
-            top: 50,
-            right: 16,
-            padding: "8px 16px",
-            backgroundColor: "#ff4b4b",
-            borderRadius: 999,
-            border: "none",
-            color: "#fff",
-            cursor: "pointer",
-            fontWeight: 600,
-            zIndex: 9999,
-          }}
-        >
-          Salir
-        </button>
-      )}
-      
       <ReconnectionBadge count={reconnectCount} max={maxReconnects} />
     </div>
-  )
+  );
 }

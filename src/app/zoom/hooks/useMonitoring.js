@@ -1,58 +1,114 @@
-"use client"
+"use client";
 
-import { useRef, useCallback } from "react"
+import { useRef, useCallback } from "react";
 
-export function useMonitoring(verifyMediaAccess) {
-  const timeoutIdRef = useRef(null)
+/**
+ * Hook para monitorear el estado de cámara y micrófono del usuario
+ * Sistema SIMPLIFICADO: Solo tarjetas amarillas (2 amarillas = 1 roja = expulsión)
+ */
+export function useMonitoring(verifyMediaAccess, options = {}) {
+  const {
+    strikeTimeout = 5000, // Tiempo antes de dar tarjeta amarilla (5 segundos)
+  } = options;
+
+  const strikeTimeoutRef = useRef(null);
+  const lastViolationRef = useRef({ cam: false, mic: false });
+  const onAddYellowCardRef = useRef(null);
 
   const setupMonitoring = useCallback(
-    (client, myUserId, setWarning, setWasKicked, setJoined, setZoomJoined) => {
-      console.log("🎧 Monitoreo activado (Embedded)")
+    (
+      client,
+      myUserId,
+      setWarning,
+      setWasKicked,
+      setJoined,
+      setZoomJoined,
+      onAddYellowCard = null
+    ) => {
+      console.log("🎧 Monitoreo activado - Sistema de Strikes");
+      console.log("⚙️ Configuración:", {
+        strikeTimeout: `${strikeTimeout}ms`,
+        modo: "Solo tarjetas amarillas (2 amarillas = 1 roja = expulsión)",
+      });
+
+      // Guardar callback de strikes
+      onAddYellowCardRef.current = onAddYellowCard;
+
+      if (!onAddYellowCard) {
+        console.warn(
+          "⚠️ Sistema de strikes NO conectado - onAddYellowCard es null"
+        );
+        return;
+      }
 
       client.on("user-updated", (payload) => {
-        const updates = Array.isArray(payload) ? payload : payload?.users || []
-        if (!updates.length) return
+        const updates = Array.isArray(payload) ? payload : payload?.users || [];
+        if (!updates.length) return;
 
         for (const u of updates) {
           if (!myUserId || u.userId === myUserId) {
-            const camApagada = u.bVideoOn === false
-            const micApagado = u.muted === true
+            const camApagada = u.bVideoOn === false;
+            const micApagado = u.muted === true;
 
-            if (camApagada || micApagado) {
-              console.warn("🚨 Se detectó cámara o micrófono apagados")
-              setWarning("⚠️ Mantene micrófono y cámara encendidos o serás enviado a sala de espera.")
+            // Siempre monitorear ambos (cámara y micrófono)
+            const hasViolation = camApagada || micApagado;
 
-              clearTimeout(timeoutIdRef.current)
-              timeoutIdRef.current = setTimeout(async () => {
-                try {
-                  console.error("🚫 Alumno removido por infracción")
-                  setWarning(null)
+            if (hasViolation) {
+              // Determinar el mensaje de advertencia
+              let warningMsg = "⚠️ ";
+              if (camApagada && micApagado) {
+                warningMsg +=
+                  "Mantené cámara y micrófono encendidos o recibirás una tarjeta amarilla.";
+              } else if (camApagada) {
+                warningMsg +=
+                  "Mantené la cámara encendida o recibirás una tarjeta amarilla.";
+              } else {
+                warningMsg +=
+                  "Mantené el micrófono encendido o recibirás una tarjeta amarilla.";
+              }
 
-                  setWasKicked(true)
+              console.warn("🚨 Infracción detectada:", {
+                camara: camApagada ? "❌ Apagada" : "✅ Encendida",
+                microfono: micApagado ? "❌ Apagado" : "✅ Encendido",
+                timeout: `${strikeTimeout}ms`,
+              });
 
-                  await client.leaveMeeting()
-                  if (client.close) client.close()
+              setWarning(warningMsg);
 
-                  setJoined(false)
-                  if (setZoomJoined) {
-                    setZoomJoined(false)
-                  }
+              // Limpiar timeout anterior
+              clearTimeout(strikeTimeoutRef.current);
 
-                  verifyMediaAccess()
-                } catch (e) {
-                  console.error("❌ Error al salir del meeting:", e)
+              // Dar tarjeta amarilla después del timeout
+              strikeTimeoutRef.current = setTimeout(() => {
+                console.warn("🟨 Disparando tarjeta amarilla por infracción");
+
+                let reason = "";
+                if (camApagada && micApagado) {
+                  reason = "Cámara y micrófono apagados";
+                } else if (camApagada) {
+                  reason = "Cámara apagada";
+                } else {
+                  reason = "Micrófono apagado";
                 }
-              }, 14000)
+
+                onAddYellowCardRef.current(reason);
+                setWarning(null);
+              }, strikeTimeout);
+
+              // Actualizar última violación
+              lastViolationRef.current = { cam: camApagada, mic: micApagado };
             } else {
-              clearTimeout(timeoutIdRef.current)
-              setWarning(null)
+              // Todo está correcto - limpiar advertencias y timeouts
+              clearTimeout(strikeTimeoutRef.current);
+              setWarning(null);
+              lastViolationRef.current = { cam: false, mic: false };
             }
           }
         }
-      })
+      });
     },
-    [verifyMediaAccess],
-  )
+    [verifyMediaAccess, strikeTimeout]
+  );
 
-  return { setupMonitoring }
+  return { setupMonitoring };
 }
