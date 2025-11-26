@@ -16,6 +16,7 @@ import { useReconnectionLimit, ReconnectionBadge } from "./hooks/useReconnection
 import { useZoomMeeting } from "./hooks/useZoomMeeting"
 import { useInMeetingAudioMonitor } from "./hooks/useInMeetingAudioMonitor"
 import { useZoomAutoJoinAndHideAV } from "./hooks/useZoomAutoJoinAndHideAV"
+import { SetupLoading } from "./components/SetupLoading"
 
 export default function ZoomPageWithAudio() {
   const [warning, setWarning] = useState(null)
@@ -26,6 +27,7 @@ export default function ZoomPageWithAudio() {
   const [joined, setJoined] = useState(false)
   const [hasJoinedOnce, setHasJoinedOnce] = useState(false)
   const [reason, setReason] = useState(null)
+  const [showSetupLoading, setShowSetupLoading] = useState(false)
   const clientRef = useRef(null)
   const setZoomJoinedRef = useRef(null)
 
@@ -213,8 +215,19 @@ const handleLeaveMeeting = async () => {
       registerReconnect()
     }
 
+    setShowSetupLoading(true)
     await zoomJoinMeeting()
   }
+
+useEffect(() => {
+  if (!joined || !showSetupLoading) return
+
+  const timeoutId = setTimeout(() => {
+    setShowSetupLoading(false)
+  }, 6000) // 5 segundos
+
+  return () => clearTimeout(timeoutId)
+}, [joined, showSetupLoading])
 
   useEffect(() => {
     if (wasKicked && !reason) {
@@ -265,6 +278,8 @@ const handleLeaveMeeting = async () => {
       }}
     >
       <ZoomContainer mountRef={mountRef} joined={zoomJoined} />
+
+      {zoomJoined && showSetupLoading && <SetupLoading />}
 
       {!zoomJoined && (
         <WaitingRoom
