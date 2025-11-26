@@ -15,6 +15,7 @@ import { StrikeNotification } from "./components/StrikeNotification"
 import { useReconnectionLimit, ReconnectionBadge } from "./hooks/useReconnectionLimit"
 import { useZoomMeeting } from "./hooks/useZoomMeeting"
 import { useInMeetingAudioMonitor } from "./hooks/useInMeetingAudioMonitor"
+import { useZoomAutoJoinAndHideAV } from "./hooks/useZoomAutoJoinAndHideAV"
 
 export default function ZoomPageWithAudio() {
   const [warning, setWarning] = useState(null)
@@ -27,6 +28,8 @@ export default function ZoomPageWithAudio() {
   const [reason, setReason] = useState(null)
   const clientRef = useRef(null)
   const setZoomJoinedRef = useRef(null)
+
+  useZoomAutoJoinAndHideAV(joined)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
