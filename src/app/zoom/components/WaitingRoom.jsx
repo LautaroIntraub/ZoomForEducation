@@ -1,10 +1,10 @@
-"use client";
+"use client"
 
-import { VideoPreview } from "./VideoPreview";
-import { JoinButton } from "./JoinButton";
-import { KickWarning } from "./KickWarning";
-import { AudioLevelIndicator } from "./AudioLevelIndicator";
-import { UI_STYLES, UI_MESSAGES, KICK_REASONS } from "../constants";
+import { VideoPreview } from "./VideoPreview"
+import { JoinButton } from "./JoinButton"
+import { KickWarning } from "./KickWarning"
+import { AudioLevelIndicator } from "./AudioLevelIndicator"
+import { UI_STYLES, UI_MESSAGES, KICK_REASONS } from "../constants"
 
 /**
  * Sala de espera con verificación de medios
@@ -18,6 +18,7 @@ import { UI_STYLES, UI_MESSAGES, KICK_REASONS } from "../constants";
  * @param {boolean} props.camOn - Si la cámara está encendida
  * @param {boolean} props.muted - Si el micrófono está muteado
  * @param {boolean} props.wasKicked - Si fue expulsado
+ * @param {boolean} props.isHost - Si es host/profesor (puede unirse sin restricciones)
  * @param {Function} props.onToggleCamera - Toggle de cámara
  * @param {Function} props.onToggleMic - Toggle de micrófono
  * @param {Function} props.onJoinMeeting - Callback para unirse
@@ -39,6 +40,7 @@ export function WaitingRoom({
   camOn,
   muted,
   wasKicked,
+  isHost = false, // Agregado prop isHost
   onToggleCamera,
   onToggleMic,
   onJoinMeeting,
@@ -52,7 +54,7 @@ export function WaitingRoom({
   showAudioMonitor = false,
   reason,
 }) {
-  const showMaxReconnectMsg = reason === KICK_REASONS.MAX_RECONNECTS;
+  const showMaxReconnectMsg = reason === KICK_REASONS.MAX_RECONNECTS
 
   return (
     <div
@@ -69,9 +71,7 @@ export function WaitingRoom({
         textAlign: "center",
       }}
     >
-      <h2 style={{ marginBottom: 20, fontSize: 22 }}>
-        {UI_MESSAGES.WAITING_ROOM.TITLE}
-      </h2>
+      <h2 style={{ marginBottom: 20, fontSize: 22 }}>{UI_MESSAGES.WAITING_ROOM.TITLE}</h2>
 
       {checking && <p>{UI_MESSAGES.WAITING_ROOM.CHECKING}</p>}
 
@@ -97,20 +97,17 @@ export function WaitingRoom({
         </p>
       )}
 
-      {canJoin && (
+      {(canJoin || isHost) && (
         <>
           <VideoPreview videoRef={videoPreviewRef} />
 
-          {/* Mostrar indicador de audio si está habilitado */}
-          {showAudioMonitor && audioLevel !== undefined && (
-            <AudioLevelIndicator
-              audioLevel={audioLevel}
-              isNoisy={isNoisy}
-              noisyTime={noisyTime}
-            />
+          {/* Mostrar indicador de audio si está habilitado y no es host */}
+          {showAudioMonitor && audioLevel !== undefined && !isHost && (
+            <AudioLevelIndicator audioLevel={audioLevel} isNoisy={isNoisy} noisyTime={noisyTime} />
           )}
 
-          {showMaxReconnectMsg && (
+          {/* No mostrar mensaje de max reconnects para hosts */}
+          {showMaxReconnectMsg && !isHost && (
             <div
               style={{
                 marginTop: 10,
@@ -122,21 +119,18 @@ export function WaitingRoom({
                 maxWidth: 520,
               }}
             >
-              <strong>
-                ⚠️ {UI_MESSAGES.WAITING_ROOM.MAX_RECONNECT_WARNING}
-              </strong>
+              <strong>⚠️ {UI_MESSAGES.WAITING_ROOM.MAX_RECONNECT_WARNING}</strong>
             </div>
           )}
 
-          {!showMaxReconnectMsg && (
-            <JoinButton camOn={camOn} muted={muted} onClick={onJoinMeeting} />
+          {(!showMaxReconnectMsg || isHost) && (
+            <JoinButton camOn={camOn} muted={muted} onClick={onJoinMeeting} isHost={isHost} />
           )}
 
-          {wasKicked && (
-            <KickWarning mm={mm} ss={ss} progressPct={progressPct} />
-          )}
+          {/* No mostrar KickWarning para hosts */}
+          {wasKicked && !isHost && <KickWarning mm={mm} ss={ss} progressPct={progressPct} />}
         </>
       )}
     </div>
-  );
+  )
 }

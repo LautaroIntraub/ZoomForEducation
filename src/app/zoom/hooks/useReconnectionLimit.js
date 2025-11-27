@@ -26,12 +26,14 @@ export function resetReconnections(meetingId) {
   } catch {}
 }
 
-export function useReconnectionLimit({ meetingId, max = DEFAULT_MAX_RECONNECTS }) {
-  const [count, setCount] = useState(() => readReconnections(meetingId))
+export function useReconnectionLimit({ meetingId, max = DEFAULT_MAX_RECONNECTS, disabled = false }) {
+  const [count, setCount] = useState(() => (disabled ? 0 : readReconnections(meetingId)))
   const maxRef = useRef(max)
   maxRef.current = max
 
   useEffect(() => {
+    if (disabled) return
+
     const onStorage = (e) => {
       if (e.key === storageKey(meetingId)) {
         setCount(readReconnections(meetingId))
@@ -39,9 +41,11 @@ export function useReconnectionLimit({ meetingId, max = DEFAULT_MAX_RECONNECTS }
     }
     window.addEventListener("storage", onStorage)
     return () => window.removeEventListener("storage", onStorage)
-  }, [meetingId])
+  }, [meetingId, disabled])
 
   const registerReconnect = () => {
+    if (disabled) return 0
+
     const next = readReconnections(meetingId) + 1
     writeReconnections(meetingId, next)
     setCount(next)
@@ -53,7 +57,7 @@ export function useReconnectionLimit({ meetingId, max = DEFAULT_MAX_RECONNECTS }
     setCount(0)
   }
 
-  const hasExceeded = count >= maxRef.current
+  const hasExceeded = disabled ? false : count >= maxRef.current
   const canJoin = !hasExceeded
 
   return { count, max: maxRef.current, canJoin, hasExceeded, registerReconnect, reset }

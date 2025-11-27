@@ -8,7 +8,7 @@ export const DEFAULT_VALUES = {
   NOISE_THRESHOLD: 60,
   MAX_RECONNECTS: 3,
   KICK_TIMER_DURATION: 120,
-};
+}
 
 // ==================== TIMERS ====================
 export const TIMERS = {
@@ -16,7 +16,7 @@ export const TIMERS = {
   RED_CARD_DELAY: 3000,
   SETUP_LOADING_DURATION: 6000,
   WARNING_DURATION: 5000,
-};
+}
 
 // ==================== RAZONES DE EXPULSIÓN ====================
 export const KICK_REASONS = {
@@ -24,15 +24,10 @@ export const KICK_REASONS = {
   MEDIA_OFF: "media-off",
   USER_LEAVE: "user-leave",
   MAX_RECONNECTS: "max-reconnects",
-};
+}
 
 // ==================== PARÁMETROS REQUERIDOS ====================
-export const REQUIRED_PARAMS = [
-  "meetingNumber",
-  "password",
-  "signature",
-  "sdkKey",
-];
+export const REQUIRED_PARAMS = ["meetingNumber", "signature", "sdkKey"]
 
 // ==================== ESTADOS DE LA REUNIÓN ====================
 export const MEETING_STATES = {
@@ -43,7 +38,7 @@ export const MEETING_STATES = {
   KICKED: "kicked",
   LEFT: "left",
   ERROR: "error",
-};
+}
 
 // ==================== MENSAJES DE ERROR ====================
 export const ERROR_MESSAGES = {
@@ -54,9 +49,8 @@ export const ERROR_MESSAGES = {
   LEAVE_ERROR: "Error al salir de la reunión",
   RED_CARD: "🚫 TARJETA ROJA: Serás expulsado de la reunión",
   YELLOW_CARD: (reason) => `⚠️ Tarjeta amarilla: ${reason}`,
-  MAX_RECONNECTS:
-    "🔒 Límite de reconexiones alcanzado. Contactá al docente para restablecer tu acceso.",
-};
+  MAX_RECONNECTS: "🔒 Límite de reconexiones alcanzado. Contactá al docente para restablecer tu acceso.",
+}
 
 // ==================== ESTILOS UI ====================
 export const UI_STYLES = {
@@ -93,7 +87,7 @@ export const UI_STYLES = {
     LOW_THRESHOLD: 50,
     HIGH_THRESHOLD: 70,
   },
-};
+}
 
 // ==================== MENSAJES DE UI ====================
 export const UI_MESSAGES = {
@@ -121,4 +115,4 @@ export const UI_MESSAGES = {
       "⚠️ Si se acaba el tiempo y no ha ingresado a la sala con cámara y " +
       "micrófono prendidos, usted volverá a la pantalla principal.",
   },
-};
+}
