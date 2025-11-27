@@ -1,4 +1,8 @@
 <?php
+header('Cross-Origin-Embedder-Policy: require-corp');
+header('Cross-Origin-Opener-Policy: same-origin');
+header('Cross-Origin-Resource-Policy: cross-origin');
+
 require_once('../../config.php');
 require_once($CFG->dirroot.'/local/zoomsdk/lib.php');
 
@@ -119,7 +123,7 @@ document.addEventListener('DOMContentLoaded', function() {
             kickOnNoise: '<?php echo isset($zoommeeting->kickonnoise) ? $zoommeeting->kickonnoise : 0; ?>'
         });
 
-        const iframeUrl = '<?php echo $CFG->wwwroot; ?>/mod/zoommeeting/static/zoom.html?' + params.toString();
+        const iframeUrl = '<?php echo $CFG->wwwroot; ?>/mod/zoommeeting/static/index.php?' + params.toString();
         
         const iframe = document.createElement('iframe');
         iframe.src = iframeUrl;

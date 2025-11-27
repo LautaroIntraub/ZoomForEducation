@@ -32,7 +32,7 @@ import {
   initialMeetingState,
   MEETING_ACTIONS,
 } from "./reducers/meetingReducer";
-import { useBreakoutStatus } from "./hooks/useBreakoutStatus";
+import { useBreakoutStatus } from "./hooks/useBrakoutStatus";
 
 
 export default function ZoomPageWithAudio() {
@@ -298,6 +298,14 @@ export default function ZoomPageWithAudio() {
     }
   }, [resetStrikes, safeVerifyMediaAccess, setZoomJoined]);
 
+  const handleBackToMainSession = useCallback(async () => {
+      try {
+        if (!clientRef.current) return;
+        const result = await clientRef.current.leaveBreakoutRoom();
+      } catch (error) {
+      }
+    }, []);
+
   const handleJoinFromWaitingRoom = useCallback(async () => {
     if (hasExceededReconnects) {
       dispatch({
@@ -558,7 +566,7 @@ export default function ZoomPageWithAudio() {
  * Renderiza el botón para volver a la sala principal desde una sub-sala
  */
 const renderBackToMainButton = () => {
-  if (!zoomJoined || !isInBreakoutRoom) return null;
+  //if (!zoomJoined || !isInBreakoutRoom) return null;
 
   return (
     <button

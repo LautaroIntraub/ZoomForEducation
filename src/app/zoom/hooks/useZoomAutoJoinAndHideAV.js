@@ -20,7 +20,7 @@ export function useZoomAutoJoinAndHideAV(joined) {
       BUTTONS_TO_HIDE.forEach((selector) => {
         const btn = document.querySelector(selector);
         if (btn) {
-          //btn.style.display = "none"
+          btn.style.display = "none"
         }
       });
     }

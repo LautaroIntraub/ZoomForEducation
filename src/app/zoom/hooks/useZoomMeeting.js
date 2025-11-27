@@ -38,7 +38,7 @@ export function useZoomMeeting(config) {
             //   default: { width: 550, height: 600 },
             // },
             defaultViewType: "gallery",
-            popper: { disableDraggable: true },
+            popper: { disableDraggable: false },
           },
           meetingInfo: [],
           toolbar: {
