@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import { useState, useCallback, useRef, useEffect } from "react"
+import { useState, useCallback, useRef, useEffect } from "react";
 
 /**
  * Hook para gestionar sistema de tarjetas (strikes)
@@ -13,112 +13,121 @@ export function useStrikeSystem(options = {}) {
     onYellowCard,
     onRedCard,
     autoResetOnRejoin = false, // Resetear strikes al volver a unirse
-  } = options
+  } = options;
 
-  const [yellowCards, setYellowCards] = useState(0)
-  const [redCards, setRedCards] = useState(0)
-  const [strikes, setStrikes] = useState([]) // Historial de strikes
-  const [lastStrikeReason, setLastStrikeReason] = useState(null)
+  const [yellowCards, setYellowCards] = useState(0);
+  const [redCards, setRedCards] = useState(0);
+  const [strikes, setStrikes] = useState([]); // Historial de strikes
+  const [lastStrikeReason, setLastStrikeReason] = useState(null);
 
-  const cooldownRef = useRef(null) // Para evitar múltiples tarjetas por el mismo incidente
+  const cooldownRef = useRef(null); // Para evitar múltiples tarjetas por el mismo incidente
+
+  // Agregar tarjeta roja (expulsión)
+  const addRedCard = useCallback(
+    (reason = "Expulsión por acumulación de faltas") => {
+      // Usar forma funcional para evitar problemas de closure
+      setRedCards((prevCount) => {
+        const newRedCount = prevCount + 1;
+        console.error(`🟥 Tarjeta roja #${newRedCount}: ${reason}`);
+
+        const strike = {
+          type: "red",
+          reason,
+          timestamp: new Date(),
+          count: newRedCount,
+        };
+
+        setStrikes((prev) => [...prev, strike]);
+        setLastStrikeReason(reason);
+
+        if (onRedCard) {
+          onRedCard(strike);
+        }
+
+        return newRedCount;
+      });
+    },
+    [onRedCard]
+  );
 
   // Agregar tarjeta amarilla
   const addYellowCard = useCallback(
     (reason = "Ruido excesivo") => {
       // Cooldown de 5 segundos entre tarjetas
       if (cooldownRef.current) {
-        console.log("⏳ Cooldown activo, tarjeta ignorada")
-        return
+        console.log("⏳ Cooldown activo, tarjeta ignorada");
+        return;
       }
 
-      const newYellowCount = yellowCards + 1
-      setYellowCards(newYellowCount)
-      setLastStrikeReason(reason)
+      // Usar forma funcional para evitar problemas de closure
+      setYellowCards((prevCount) => {
+        const newYellowCount = prevCount + 1;
+        console.warn(`🟨 Tarjeta amarilla #${newYellowCount}: ${reason}`);
 
-      const strike = {
-        type: "yellow",
-        reason,
-        timestamp: new Date(),
-        count: newYellowCount,
-      }
+        const strike = {
+          type: "yellow",
+          reason,
+          timestamp: new Date(),
+          count: newYellowCount,
+        };
 
-      setStrikes((prev) => [...prev, strike])
+        setStrikes((prev) => [...prev, strike]);
+        setLastStrikeReason(reason);
 
-      console.warn(`🟨 Tarjeta amarilla #${newYellowCount}: ${reason}`)
+        if (onYellowCard) {
+          onYellowCard(strike);
+        }
 
-      if (onYellowCard) {
-        onYellowCard(strike)
-      }
+        // Verificar si merece tarjeta roja
+        if (newYellowCount >= yellowCardsForRed) {
+          console.warn(
+            `⚠️ ${newYellowCount} amarillas alcanzadas → Disparando tarjeta roja`
+          );
+          addRedCard("Acumulación de tarjetas amarillas");
+          return 0; // Resetear amarillas después de roja
+        }
 
-      // Verificar si merece tarjeta roja
-      if (newYellowCount >= yellowCardsForRed) {
-        addRedCard("Acumulación de tarjetas amarillas")
-        setYellowCards(0) // Resetear amarillas después de roja
-      }
+        return newYellowCount;
+      });
 
       // Cooldown de 5 segundos
       cooldownRef.current = setTimeout(() => {
-        cooldownRef.current = null
-      }, 5000)
+        cooldownRef.current = null;
+      }, 5000);
     },
-    [yellowCards, yellowCardsForRed, onYellowCard],
-  )
-
-  // Agregar tarjeta roja (expulsión)
-  const addRedCard = useCallback(
-    (reason = "Expulsión por acumulación de faltas") => {
-      const newRedCount = redCards + 1
-      setRedCards(newRedCount)
-      setLastStrikeReason(reason)
-
-      const strike = {
-        type: "red",
-        reason,
-        timestamp: new Date(),
-        count: newRedCount,
-      }
-
-      setStrikes((prev) => [...prev, strike])
-
-      console.error(`🟥 Tarjeta roja #${newRedCount}: ${reason}`)
-
-      if (onRedCard) {
-        onRedCard(strike)
-      }
-    },
-    [redCards, onRedCard],
-  )
+    [yellowCardsForRed, onYellowCard, addRedCard]
+  );
 
   // Resetear sistema de strikes
   const resetStrikes = useCallback(() => {
-    setYellowCards(0)
-    setRedCards(0)
-    setStrikes([])
-    setLastStrikeReason(null)
+    setYellowCards(0);
+    setRedCards(0);
+    setStrikes([]);
+    setLastStrikeReason(null);
     if (cooldownRef.current) {
-      clearTimeout(cooldownRef.current)
-      cooldownRef.current = null
+      clearTimeout(cooldownRef.current);
+      cooldownRef.current = null;
     }
-    console.log("🔄 Sistema de strikes reseteado")
-  }, [])
+    console.log("🔄 Sistema de strikes reseteado");
+  }, []);
 
   // Perdonar última tarjeta amarilla
   const forgiveLastYellow = useCallback(() => {
     if (yellowCards > 0) {
-      setYellowCards((prev) => prev - 1)
-      setStrikes((prev) => prev.filter((s, i) => i !== prev.length - 1))
-      console.log("✅ Última tarjeta amarilla perdonada")
+      setYellowCards((prev) => prev - 1);
+      setStrikes((prev) => prev.filter((s, i) => i !== prev.length - 1));
+      console.log("✅ Última tarjeta amarilla perdonada");
     }
-  }, [yellowCards])
+  }, [yellowCards]);
 
   // Cleanup
   useEffect(() => {
     return () => {
       if (cooldownRef.current) {
-        clearTimeout(cooldownRef.current)
+        clearTimeout(cooldownRef.current);
       }
-    }
-  }, [])
+    };
+  }, []);
 
   return {
     yellowCards,
@@ -131,5 +140,5 @@ export function useStrikeSystem(options = {}) {
     forgiveLastYellow,
     hasRedCard: redCards > 0,
     isOneCautionAway: yellowCards === yellowCardsForRed - 1,
-  }
+  };
 }

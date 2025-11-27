@@ -1,74 +1,74 @@
-"use client"
+"use client";
 
-import { useRef, useState, useCallback } from "react"
+import { useRef, useState, useCallback } from "react";
 
 export function useMediaAccess() {
-  const videoPreviewRef = useRef(null)
-  const streamRef = useRef(null)
+  const videoPreviewRef = useRef(null);
+  const streamRef = useRef(null);
 
-  const [checking, setChecking] = useState(true)
-  const [canJoin, setCanJoin] = useState(false)
-  const [error, setError] = useState("")
-  const [muted, setMuted] = useState(false)
-  const [camOn, setCamOn] = useState(false)
+  const [checking, setChecking] = useState(true);
+  const [canJoin, setCanJoin] = useState(false);
+  const [error, setError] = useState("");
+  const [muted, setMuted] = useState(false);
+  const [camOn, setCamOn] = useState(false);
 
   const verifyMediaAccess = useCallback(async () => {
-    setChecking(true)
+    setChecking(true);
 
     // Check if we're in a browser environment
     if (typeof window === "undefined" || !navigator?.mediaDevices) {
-      setError("⚠️ Acceso a medios no disponible en este entorno.")
-      setCanJoin(false)
-      setChecking(false)
-      return
+      setError("⚠️ Acceso a medios no disponible en este entorno.");
+      setCanJoin(false);
+      setChecking(false);
+      return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: true,
-      })
+      });
 
-      streamRef.current = stream
+      streamRef.current = stream;
       if (videoPreviewRef.current) {
-        videoPreviewRef.current.srcObject = stream
+        videoPreviewRef.current.srcObject = stream;
       }
 
-      const vTrack = stream.getVideoTracks()[0]
-      const aTrack = stream.getAudioTracks()[0]
-      setCamOn(vTrack.enabled)
-      setMuted(!aTrack.enabled)
-      setCanJoin(true)
-      setError("")
+      const vTrack = stream.getVideoTracks()[0];
+      const aTrack = stream.getAudioTracks()[0];
+      setCamOn(vTrack.enabled);
+      setMuted(!aTrack.enabled);
+      setCanJoin(true);
+      setError("");
     } catch (err) {
-      console.error("❌ Error de acceso:", err)
-      setError("⚠️ No se detectó cámara o micrófono habilitado.")
-      setCanJoin(false)
+      console.error("❌ Error de acceso:", err);
+      setError("⚠️ No se detectó cámara o micrófono habilitado.");
+      setCanJoin(false);
     } finally {
-      setChecking(false)
+      setChecking(false);
     }
-  }, [])
+  }, []);
 
   const toggleCamera = useCallback(() => {
-    if (!streamRef.current) return
-    const track = streamRef.current.getVideoTracks()[0]
-    track.enabled = !track.enabled
-    setCamOn(track.enabled)
-  }, [])
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    track.enabled = !track.enabled;
+    setCamOn(track.enabled);
+  }, []);
 
   const toggleMic = useCallback(() => {
-    if (!streamRef.current) return
-    const track = streamRef.current.getAudioTracks()[0]
-    track.enabled = !track.enabled
-    setMuted(!track.enabled)
-  }, [])
+    if (!streamRef.current) return;
+    const track = streamRef.current.getAudioTracks()[0];
+    track.enabled = !track.enabled;
+    setMuted(!track.enabled);
+  }, []);
 
   const stopPreview = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop())
-      streamRef.current = null
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
     }
-  }, [])
+  }, []);
 
   return {
     videoPreviewRef,
@@ -82,5 +82,5 @@ export function useMediaAccess() {
     toggleCamera,
     toggleMic,
     stopPreview,
-  }
+  };
 }

@@ -1,3 +1,9 @@
+import { UI_MESSAGES } from "../constants";
+
+/**
+ * Advertencia de tiempo límite para reconexión
+ * Muestra timer y progreso visual
+ */
 export function KickWarning({ mm, ss, progressPct }) {
   return (
     <div
@@ -20,7 +26,7 @@ export function KickWarning({ mm, ss, progressPct }) {
           fontWeight: 600,
         }}
       >
-        ⏳ Reconexión automática en {mm}:{ss}
+        {UI_MESSAGES.KICK_WARNING.TITLE} {mm}:{ss}
       </div>
       <div
         style={{
@@ -47,8 +53,7 @@ export function KickWarning({ mm, ss, progressPct }) {
           lineHeight: 1.4,
         }}
       >
-        ⚠️ Si se acaba el tiempo y no ha ingresado a la sala con cámara y
-        micrófono prendidos, usted volverá a la pantalla principal.
+        {UI_MESSAGES.KICK_WARNING.MESSAGE}
       </p>
     </div>
   );

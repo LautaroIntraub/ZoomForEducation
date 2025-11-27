@@ -1,4 +1,12 @@
+import { UI_STYLES } from "../constants";
+
+/**
+ * Componente de vista previa de video
+ * Muestra el stream de video de la cámara del usuario
+ */
 export function VideoPreview({ videoRef }) {
+  const { WIDTH, HEIGHT, BORDER_RADIUS } = UI_STYLES.VIDEO_PREVIEW;
+
   return (
     <video
       ref={videoRef}
@@ -6,9 +14,9 @@ export function VideoPreview({ videoRef }) {
       playsInline
       muted
       style={{
-        width: 320,
-        height: 240,
-        borderRadius: 10,
+        width: WIDTH,
+        height: HEIGHT,
+        borderRadius: BORDER_RADIUS,
         background: "#000",
         objectFit: "cover",
         marginBottom: 12,

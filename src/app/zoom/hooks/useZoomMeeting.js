@@ -34,11 +34,11 @@ export function useZoomMeeting(config) {
         customize: {
           video: {
             isResizable: true,
-            viewSizes: {
-              default: { width: 550, height: 600 },
-            },
-            defaultViewType: "active",
-            popper: { disableDraggable: true },
+            // viewSizes: {
+            //   default: { width: 550, height: 600 },
+            // },
+            defaultViewType: "gallery",
+            popper: { disableDraggable: false },
           },
           meetingInfo: [],
           toolbar: {
