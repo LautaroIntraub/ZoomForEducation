@@ -32,6 +32,8 @@ import {
   initialMeetingState,
   MEETING_ACTIONS,
 } from "./reducers/meetingReducer";
+import { useBreakoutStatus } from "./hooks/useBreakoutStatus";
+
 
 export default function ZoomPageWithAudio() {
   const [state, dispatch] = useReducer(meetingReducer, initialMeetingState);
@@ -41,6 +43,8 @@ export default function ZoomPageWithAudio() {
   const setZoomJoinedRef = useRef(null);
   const isVerifyingRef = useRef(false); // Flag para evitar verificaciones simultáneas
   const hasInitializedMediaRef = useRef(false); // Flag para inicialización única
+  const { isInBreakoutRoom } = useBreakoutStatus(clientRef);
+
 
   useZoomAutoJoinAndHideAV(state.joined);
 
@@ -550,6 +554,33 @@ export default function ZoomPageWithAudio() {
     );
   };
 
+/**
+ * Renderiza el botón para volver a la sala principal desde una sub-sala
+ */
+const renderBackToMainButton = () => {
+  if (!zoomJoined || !isInBreakoutRoom) return null;
+
+  return (
+    <button
+      onClick={handleBackToMainSession}
+      style={{
+        position: "absolute",
+        top: 150,
+        right: 16, 
+        padding: "8px 16px",
+        backgroundColor: "#007bff",
+        borderRadius: 999,
+        border: "none",
+        color: "#fff",
+        cursor: "pointer",
+        fontWeight: 600,
+        zIndex: 9999,
+      }}
+    >
+      Volver a sala principal
+    </button>
+  );
+};
   // ==================== RENDERIZADO PRINCIPAL ====================
   // Early returns para estados especiales
   if (paramError) return renderErrorScreen();
@@ -576,6 +607,8 @@ export default function ZoomPageWithAudio() {
       {renderStrikesSystem()}
       {renderInMeetingAudioMonitors()}
       {renderLeaveButton()}
+      {renderBackToMainButton()}
+
 
       <ReconnectionBadge count={reconnectCount} max={maxReconnects} />
     </div>
