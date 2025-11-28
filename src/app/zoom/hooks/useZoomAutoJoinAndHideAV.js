@@ -7,13 +7,18 @@ const BUTTONS_TO_HIDE = {
   ALL: ['button[title="Salir"]'],
   STUDENTS: [
     'button[title="Silenciar"]',
-    'button[title="Cancelar silenciar"]',
+    // 'button[title="Cancelar silenciar"]', // Permitir unmute
     'button[title="Parar el vídeo"]',
     'button[title="Ajustes de audio"]',
     'button[title="Configuración del video…"]',
     'button[title="Información sobre la reunión"]',
   ],
 };
+
+const BUTTONS_TO_RESTORE = [
+  'button[title="Cancelar silenciar"]',
+  'button[title="Iniciar el vídeo"]',
+];
 
 const BUTTONS_TO_AUTO_CLICK = [
   'button[title="Audio"]',
@@ -75,6 +80,20 @@ export function useZoomAutoJoinAndHideAV(joined, isHost = false) {
         btn.style.display = "none";
       }
     });
+
+    // Restaurar botones que deben ser visibles (si cambiaron de estado)
+    if (!isHost) {
+      const restoreSelector = BUTTONS_TO_RESTORE.join(", ");
+      const buttonsToRestore = document.querySelectorAll(restoreSelector);
+      
+      buttonsToRestore.forEach((btn) => {
+        if (btn.style.display === "none") {
+          btn.style.display = "";
+          btn.style.visibility = "";
+          btn.style.pointerEvents = "";
+        }
+      });
+    }
   }, [isHost]);
 
   // Auto-click de botones con tracking

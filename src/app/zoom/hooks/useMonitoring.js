@@ -19,6 +19,88 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
   const strikeTimeoutRef = useRef(null)
   const lastViolationRef = useRef({ cam: false, mic: false })
   const onAddYellowCardRef = useRef(null)
+  const myUserIdRef = useRef(null)
+
+  // Función auxiliar para verificar estado del usuario
+  const checkUserStatus = useCallback((user, setWarning) => {
+    if (!user) return
+
+    const camApagada = user.bVideoOn === false
+    const micApagado = user.muted === true
+
+    // Siempre monitorear ambos (cámara y micrófono)
+    const hasViolation = camApagada || micApagado
+
+    if (hasViolation) {
+      // Determinar el mensaje de advertencia
+      let warningMsg = "⚠️ "
+      if (camApagada && micApagado) {
+        warningMsg += "Mantené cámara y micrófono encendidos o recibirás una tarjeta amarilla."
+      } else if (camApagada) {
+        warningMsg += "Mantené la cámara encendida o recibirás una tarjeta amarilla."
+      } else {
+        warningMsg += "Mantené el micrófono encendido o recibirás una tarjeta amarilla."
+      }
+
+      console.warn("🚨 Infracción detectada:", {
+        camara: camApagada ? "❌ Apagada" : "✅ Encendida",
+        microfono: micApagado ? "❌ Apagado" : "✅ Encendido",
+        timeout: `${strikeTimeout}ms`,
+      })
+
+      setWarning(warningMsg)
+
+      // Limpiar timeout anterior si existe (para reiniciar contador o mantener el actual)
+      // En este caso, si ya hay infracción, queremos mantener el timeout original si es la misma infracción?
+      // La lógica original reseteaba el timeout cada vez que llegaba un update con violación?
+      // Revisando lógica original:
+      // clearTimeout(strikeTimeoutRef.current)
+      // strikeTimeoutRef.current = setTimeout(...)
+      // Esto significa que CADA update reseteaba el timer. Esto podría ser un bug si hay muchos updates.
+      // Pero user-updated solo llega cuando CAMBIA algo.
+      // Si no cambia, no llega evento.
+      
+      // Sin embargo, para checkUserStatus (llamado manualmente), si llamamos repetidamente podría resetear.
+      // Pero solo llamaremos al entrar a sala o cambiar estado.
+
+      if (strikeTimeoutRef.current) {
+         // Si ya hay un timer corriendo, ¿lo dejamos?
+         // El comportamiento original era resetearlo. Mantengamos comportamiento original por ahora.
+         clearTimeout(strikeTimeoutRef.current)
+      }
+
+      // Dar tarjeta amarilla después del timeout
+      strikeTimeoutRef.current = setTimeout(() => {
+        console.warn("🟨 Disparando tarjeta amarilla por infracción")
+
+        let reason = ""
+        if (camApagada && micApagado) {
+          reason = "Cámara y micrófono apagados"
+        } else if (camApagada) {
+          reason = "Cámara apagada"
+        } else {
+          reason = "Micrófono apagado"
+        }
+
+        if (onAddYellowCardRef.current) {
+            onAddYellowCardRef.current(reason)
+        }
+        setWarning(null)
+        strikeTimeoutRef.current = null
+      }, strikeTimeout)
+
+      // Actualizar última violación
+      lastViolationRef.current = { cam: camApagada, mic: micApagado }
+    } else {
+      // Todo está correcto - limpiar advertencias y timeouts
+      if (strikeTimeoutRef.current) {
+        clearTimeout(strikeTimeoutRef.current)
+        strikeTimeoutRef.current = null
+      }
+      setWarning(null)
+      lastViolationRef.current = { cam: false, mic: false }
+    }
+  }, [strikeTimeout])
 
   const setupMonitoring = useCallback(
     (client, myUserId, setWarning, setWasKicked, setJoined, setZoomJoined, onAddYellowCard = null) => {
@@ -33,78 +115,55 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
         modo: "Solo tarjetas amarillas (2 amarillas = 1 roja = expulsión)",
       })
 
-      // Guardar callback de strikes
+      // Guardar callback de strikes y userId inicial
       onAddYellowCardRef.current = onAddYellowCard
+      myUserIdRef.current = myUserId
 
       if (!onAddYellowCard) {
         console.warn("⚠️ Sistema de strikes NO conectado - onAddYellowCard es null")
         return
       }
 
+      // 1. Listener para actualizaciones de usuario (comportamiento original mejorado)
       client.on("user-updated", (payload) => {
         const updates = Array.isArray(payload) ? payload : payload?.users || []
         if (!updates.length) return
 
+        // Usar el ref para el ID actual, ya que puede cambiar en breakout rooms
+        const currentUserId = myUserIdRef.current
+
         for (const u of updates) {
-          if (!myUserId || u.userId === myUserId) {
-            const camApagada = u.bVideoOn === false
-            const micApagado = u.muted === true
-
-            // Siempre monitorear ambos (cámara y micrófono)
-            const hasViolation = camApagada || micApagado
-
-            if (hasViolation) {
-              // Determinar el mensaje de advertencia
-              let warningMsg = "⚠️ "
-              if (camApagada && micApagado) {
-                warningMsg += "Mantené cámara y micrófono encendidos o recibirás una tarjeta amarilla."
-              } else if (camApagada) {
-                warningMsg += "Mantené la cámara encendida o recibirás una tarjeta amarilla."
-              } else {
-                warningMsg += "Mantené el micrófono encendido o recibirás una tarjeta amarilla."
-              }
-
-              console.warn("🚨 Infracción detectada:", {
-                camara: camApagada ? "❌ Apagada" : "✅ Encendida",
-                microfono: micApagado ? "❌ Apagado" : "✅ Encendido",
-                timeout: `${strikeTimeout}ms`,
-              })
-
-              setWarning(warningMsg)
-
-              // Limpiar timeout anterior
-              clearTimeout(strikeTimeoutRef.current)
-
-              // Dar tarjeta amarilla después del timeout
-              strikeTimeoutRef.current = setTimeout(() => {
-                console.warn("🟨 Disparando tarjeta amarilla por infracción")
-
-                let reason = ""
-                if (camApagada && micApagado) {
-                  reason = "Cámara y micrófono apagados"
-                } else if (camApagada) {
-                  reason = "Cámara apagada"
-                } else {
-                  reason = "Micrófono apagado"
-                }
-
-                onAddYellowCardRef.current(reason)
-                setWarning(null)
-              }, strikeTimeout)
-
-              // Actualizar última violación
-              lastViolationRef.current = { cam: camApagada, mic: micApagado }
-            } else {
-              // Todo está correcto - limpiar advertencias y timeouts
-              clearTimeout(strikeTimeoutRef.current)
-              setWarning(null)
-              lastViolationRef.current = { cam: false, mic: false }
-            }
+          if (!currentUserId || u.userId === currentUserId) {
+            checkUserStatus(u, setWarning)
           }
         }
       })
+
+      // 2. Listener para cambios de sala (Breakout Rooms)
+      client.on("room-state-change", async (payload) => {
+        console.log("🔄 Cambio de sala detectado (Monitoring):", payload)
+        
+        // Esperar un momento para asegurar que la transición se completó
+        await new Promise(resolve => setTimeout(resolve, 1500))
+        
+        try {
+            // Actualizar ID de usuario (puede cambiar en sub-salas)
+            if (client.getCurrentUser) {
+                const me = await client.getCurrentUser()
+                if (me) {
+                    console.log("👤 ID de usuario actualizado:", me.userId)
+                    myUserIdRef.current = me.userId
+                    
+                    // Verificar estado inmediatamente al entrar a la sala
+                    checkUserStatus(me, setWarning)
+                }
+            }
+        } catch (error) {
+            console.error("❌ Error al actualizar estado en cambio de sala:", error)
+        }
+      })
     },
-    [verifyMediaAccess, strikeTimeout, disabled], // Agregar disabled a dependencias
+    [verifyMediaAccess, strikeTimeout, disabled, checkUserStatus], // Agregar checkUserStatus a dependencias
   )
 
   return { setupMonitoring }
