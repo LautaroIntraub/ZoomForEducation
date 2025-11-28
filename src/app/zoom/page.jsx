@@ -32,7 +32,7 @@ import {
   initialMeetingState,
   MEETING_ACTIONS,
 } from "./reducers/meetingReducer";
-import { useBreakoutStatus } from "./hooks/useBrakoutStatus";
+import { ReturnToMainButton } from "./components/ReturnToMainButton";
 
 export default function ZoomPageWithAudio() {
   const [state, dispatch] = useReducer(meetingReducer, initialMeetingState);
@@ -42,7 +42,6 @@ export default function ZoomPageWithAudio() {
   const setZoomJoinedRef = useRef(null);
   const isVerifyingRef = useRef(false);
   const hasInitializedMediaRef = useRef(false);
-  const { isInBreakoutRoom } = useBreakoutStatus(clientRef);
 
   // Los hosts no están sujetos a reglas disciplinarias
   const isHost = urlParams?.zoomRole === 1;
@@ -308,13 +307,6 @@ export default function ZoomPageWithAudio() {
     }
   }, [resetStrikes, safeVerifyMediaAccess, setZoomJoined]);
 
-  const handleBackToMainSession = useCallback(async () => {
-    try {
-      if (!clientRef.current) return;
-      const result = await clientRef.current.leaveBreakoutRoom();
-    } catch (error) {}
-  }, []);
-
   const handleJoinFromWaitingRoom = useCallback(async () => {
     if (!isHost && hasExceededReconnects) {
       dispatch({
@@ -575,33 +567,6 @@ export default function ZoomPageWithAudio() {
     );
   };
 
-  /**
-   * Renderiza el botón para volver a la sala principal desde una sub-sala
-   */
-  const renderBackToMainButton = () => {
-    //if (!zoomJoined || !isInBreakoutRoom) return null;
-
-    return (
-      <button
-        onClick={handleBackToMainSession}
-        style={{
-          position: "absolute",
-          top: 150,
-          right: 16,
-          padding: "8px 16px",
-          backgroundColor: "#007bff",
-          borderRadius: 999,
-          border: "none",
-          color: "#fff",
-          cursor: "pointer",
-          fontWeight: 600,
-          zIndex: 9999,
-        }}
-      >
-        Volver a sala principal
-      </button>
-    );
-  };
 
   // ==================== RENDERIZADO PRINCIPAL ====================
   // Early returns para estados especiales
@@ -629,7 +594,7 @@ export default function ZoomPageWithAudio() {
       {renderStrikesSystem()}
       {renderInMeetingAudioMonitors()}
       {renderLeaveButton()}
-      {renderBackToMainButton()}
+      {zoomJoined && <ReturnToMainButton client={clientRef.current} />}
 
       {!isHost && (
         <ReconnectionBadge count={reconnectCount} max={maxReconnects} />

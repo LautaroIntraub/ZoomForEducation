@@ -50,6 +50,7 @@ export const ERROR_MESSAGES = {
   RED_CARD: "🚫 TARJETA ROJA: Serás expulsado de la reunión",
   YELLOW_CARD: (reason) => `⚠️ Tarjeta amarilla: ${reason}`,
   MAX_RECONNECTS: "🔒 Límite de reconexiones alcanzado. Contactá al docente para restablecer tu acceso.",
+  RETURN_TO_MAIN_ERROR: "Error al intentar volver a la sala principal:",
 }
 
 // ==================== ESTILOS UI ====================
