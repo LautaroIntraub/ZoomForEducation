@@ -14,6 +14,7 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
   const {
     strikeTimeout = 5000, // Tiempo antes de dar tarjeta amarilla (5 segundos)
     disabled = false, // Agregar opción disabled para hosts
+    initialGracePeriod = 10000, // Período inicial sin monitoreo (10 segundos)
   } = options
 
   const strikeTimeoutRef = useRef(null)
@@ -21,8 +22,15 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
   const onAddYellowCardRef = useRef(null)
   const myUserIdRef = useRef(null)
 
+  const isGracePeriodRef = useRef(true)
+  const hasStartedGraceTimerRef = useRef(false)
+
   // Función auxiliar para verificar estado del usuario
   const checkUserStatus = useCallback((user, setWarning) => {
+    if (isGracePeriodRef.current) {
+        return
+    }
+
     if (!user) return
 
     const camApagada = user.bVideoOn === false
@@ -102,6 +110,37 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
     }
   }, [strikeTimeout])
 
+const attemptStartGracePeriod = useCallback(async (client, setWarning) => {
+    if (hasStartedGraceTimerRef.current) return; 
+    
+    try {
+        const users = await client.getAttendees();
+        
+        if (!users || users.length < 2) {
+            return;
+        }
+
+        hasStartedGraceTimerRef.current = true;
+        console.log(`🛡️ REUNIÓN DETECTADA (${users.length} participantes) -> Iniciando cuenta regresiva (${initialGracePeriod/1000}s)`);
+
+        setTimeout(async () => {
+            isGracePeriodRef.current = false
+            console.log("🛡️ Fin de inmunidad -> Monitoreo estricto ACTIVADO")
+            
+            try {
+                if (client && client.getCurrentUser) {
+                    const currentUser = await client.getCurrentUser()
+                    if (currentUser) checkUserStatus(currentUser, setWarning)
+                }
+            } catch (e) {
+                console.error("Error post-gracia:", e)
+            }
+        }, initialGracePeriod)
+
+    } catch (error) {
+    }
+  }, [initialGracePeriod, checkUserStatus]);
+
   const setupMonitoring = useCallback(
     (client, myUserId, setWarning, setWasKicked, setJoined, setZoomJoined, onAddYellowCard = null) => {
       if (disabled) {
@@ -124,8 +163,12 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
         return
       }
 
+      isGracePeriodRef.current = true
+      hasStartedGraceTimerRef.current = false
+
       // 1. Listener para actualizaciones de usuario (comportamiento original mejorado)
       client.on("user-updated", (payload) => {
+        attemptStartGracePeriod(client, setWarning)
         const updates = Array.isArray(payload) ? payload : payload?.users || []
         if (!updates.length) return
 
@@ -139,31 +182,17 @@ export function useMonitoring(verifyMediaAccess, options = {}) {
         }
       })
 
+      client.on("user-added", () => {
+        attemptStartGracePeriod(client, setWarning)
+      })
+
       // 2. Listener para cambios de sala (Breakout Rooms)
-      client.on("room-state-change", async (payload) => {
-        console.log("🔄 Cambio de sala detectado (Monitoring):", payload)
-        
-        // Esperar un momento para asegurar que la transición se completó
-        await new Promise(resolve => setTimeout(resolve, 1500))
-        
-        try {
-            // Actualizar ID de usuario (puede cambiar en sub-salas)
-            if (client.getCurrentUser) {
-                const me = await client.getCurrentUser()
-                if (me) {
-                    console.log("👤 ID de usuario actualizado:", me.userId)
-                    myUserIdRef.current = me.userId
-                    
-                    // Verificar estado inmediatamente al entrar a la sala
-                    checkUserStatus(me, setWarning)
-                }
-            }
-        } catch (error) {
-            console.error("❌ Error al actualizar estado en cambio de sala:", error)
-        }
+      client.on("room-state-change", async () => {
+       isGracePeriodRef.current = true
+         setTimeout(() => { isGracePeriodRef.current = false }, 3000)
       })
     },
-    [verifyMediaAccess, strikeTimeout, disabled, checkUserStatus], // Agregar checkUserStatus a dependencias
+    [verifyMediaAccess, strikeTimeout, disabled, checkUserStatus],
   )
 
   return { setupMonitoring }

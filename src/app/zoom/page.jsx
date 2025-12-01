@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useReducer, useCallback } from "react";
+import { useEffect, useState, useRef, useReducer, useCallback, useMemo } from "react";
 import { useMediaAccessWithAudio } from "./hooks/useMediaAccessWithAudio";
 import { useKickTimer } from "./hooks/useKickTimer";
 import { useMonitoring } from "./hooks/useMonitoring";
@@ -237,49 +237,43 @@ export default function ZoomPageWithAudio() {
 
   // ==================== MONITOREO DE AUDIO EN REUNIÓN ====================
   const lastNoiseStrikeRef = useRef(0);
-  const NOISE_STRIKE_COOLDOWN = 30000;
+  const NOISE_STRIKE_COOLDOWN = 5000;
+
+  const handleNoiseDetected = useCallback(({ audioLevel, noisyTime }) => {
+    if (isHost) return;
+    
+    if (!urlParams?.enableStrikes) return; 
+
+    const now = Date.now();
+    const timeSinceLastStrike = now - lastNoiseStrikeRef.current;
+
+    if (timeSinceLastStrike < NOISE_STRIKE_COOLDOWN) {
+      return;
+    }
+
+    console.warn("🔊 Ruido excesivo detectado → Enviando tarjeta", {
+      audioLevel,
+      noisyTime,
+    });
+
+    addYellowCard(
+      `Ruido excesivo (${audioLevel}dB durante ${(noisyTime / 1000).toFixed(1)}s)`
+    );
+    lastNoiseStrikeRef.current = now;
+  }, [isHost, urlParams, addYellowCard, NOISE_STRIKE_COOLDOWN]);
+
+  const monitorOptions = useMemo(() => ({
+    noiseThreshold: urlParams?.noiseThreshold || 60,
+    noiseDuration: 3000,
+    disabled: isHost,
+    onNoiseDetected: handleNoiseDetected,
+  }), [urlParams?.noiseThreshold, isHost, handleNoiseDetected]);
 
   const {
     audioLevel: inMeetingAudioLevel,
     isNoisy: inMeetingIsNoisy,
     noisyTime: inMeetingNoisyTime,
-  } = useInMeetingAudioMonitor(zoomJoined, {
-    noiseThreshold: urlParams?.noiseThreshold || 60,
-    noiseDuration: 3000,
-    disabled: isHost,
-    onNoiseDetected: ({ audioLevel, noisyTime }) => {
-      if (isHost) return;
-      // Solo si el sistema de strikes está habilitado y kickOnNoise=1
-      if (!urlParams?.enableStrikes || !urlParams?.kickOnNoise) return;
-
-      // Cooldown: Evitar múltiples tarjetas por el mismo incidente
-      const now = Date.now();
-      const timeSinceLastStrike = now - lastNoiseStrikeRef.current;
-
-      if (timeSinceLastStrike < NOISE_STRIKE_COOLDOWN) {
-        console.log(
-          `⏳ Cooldown activo para tarjeta de ruido (${Math.round(
-            (NOISE_STRIKE_COOLDOWN - timeSinceLastStrike) / 1000
-          )}s restantes)`
-        );
-        return;
-      }
-
-      console.warn("🔊 Ruido excesivo sostenido detectado:", {
-        audioLevel,
-        noisyTime: `${(noisyTime / 1000).toFixed(1)}s`,
-        threshold: urlParams.noiseThreshold,
-      });
-
-      // Disparar tarjeta amarilla
-      addYellowCard(
-        `Ruido excesivo (${audioLevel}dB durante ${(noisyTime / 1000).toFixed(
-          1
-        )}s)`
-      );
-      lastNoiseStrikeRef.current = now;
-    },
-  });
+  } = useInMeetingAudioMonitor(zoomJoined, monitorOptions);
 
   const audioLevel = zoomJoined ? inMeetingAudioLevel : previewAudioLevel;
   const isNoisy = zoomJoined ? inMeetingIsNoisy : previewIsNoisy;
