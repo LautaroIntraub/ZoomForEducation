@@ -1,14 +1,12 @@
-export function ZoomContainer({ mountRef, joined }) {
+export function ZoomContainer({ mountRef }) {
   return (
     <div
       style={{
         width: "100%",
         height: "100%",
-        position: "absolute",
-        top: 0,
-        left: 0,
-        zIndex: joined ? 1 : 0,
+        position: "relative",   
         background: "#000",
+        overflow: "hidden",
       }}
     >
       <div
@@ -16,8 +14,6 @@ export function ZoomContainer({ mountRef, joined }) {
         style={{
           width: "100%",
           height: "100%",
-          position: "relative",
-          overflow: "hidden",
         }}
       />
     </div>

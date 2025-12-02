@@ -33,12 +33,13 @@ export function useZoomMeeting(config) {
         layout: "default",
         customize: {
           video: {
-            isResizable: true,
+            isResizable: false,
+            disableDraggable: true,
             // viewSizes: {
             //   default: { width: 550, height: 600 },
             // },
             defaultViewType: "gallery",
-            popper: { disableDraggable: false },
+            popper: { disableDraggable: true },
           },
           meetingInfo: [],
           toolbar: {
