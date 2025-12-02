@@ -6,6 +6,8 @@ require_once($CFG->dirroot.'/course/moodleform_mod.php');
 class mod_zoommeeting_mod_form extends moodleform_mod {
     
     public function definition() {
+        global $DB, $COURSE; 
+
         $mform = $this->_form;
         
         // General settings
@@ -25,15 +27,84 @@ class mod_zoommeeting_mod_form extends moodleform_mod {
                 ['style' => 'font-weight: 600; color: #2d8cff;']
             )
         );
+
         
-        $mform->addElement('text', 'meetingnumber', get_string('meetingnumber', 'mod_zoommeeting'), ['size' => '20']);
+        $meetingsourceoptions = [
+            'manual' => get_string('meetingsource_manual', 'mod_zoommeeting'), // p.ej. "Ingresar ID manualmente"
+            'zoom'   => get_string('meetingsource_zoom', 'mod_zoommeeting'),   // p.ej. "Usar una reunión Zoom del curso"
+        ];
+
+        $mform->addElement(
+            'select',
+            'meetingsource',
+            get_string('meetingsource', 'mod_zoommeeting'),
+            $meetingsourceoptions
+        );
+        $mform->setDefault('meetingsource', 'manual');  // por defecto, como venías trabajando
+
+        
+        $mform->addElement(
+            'text',
+            'meetingnumber',
+            get_string('meetingnumber', 'mod_zoommeeting'),
+            ['size' => '20']
+        );
         $mform->setType('meetingnumber', PARAM_TEXT);
-        $mform->addRule('meetingnumber', null, 'required', null, 'client');
+//        $mform->addRule('meetingnumber', null, 'required', null, 'client');
+
         $mform->addHelpButton('meetingnumber', 'meetingnumber', 'mod_zoommeeting');
         
-        $mform->addElement('text', 'password', get_string('password', 'mod_zoommeeting'), ['size' => '20']);
+        $mform->addElement(
+            'text',
+            'password',
+            get_string('password', 'mod_zoommeeting'),
+            ['size' => '20']
+        );
         $mform->setType('password', PARAM_TEXT);
-        
+
+        $mform->hideIf('meetingnumber', 'meetingsource', 'neq', 'manual');
+        $mform->hideIf('password',      'meetingsource', 'neq', 'manual');
+
+        $zoomoptions = [];
+        $zoomoptions[0] = get_string('choosedots'); // "-- Elegir --" estándar
+
+        $sql = "SELECT z.id, z.name, z.start_time
+                  FROM {zoom} z
+                 WHERE z.course = :courseid
+              ORDER BY z.start_time ASC";
+        $params = ['courseid' => $COURSE->id];
+        $zooms = $DB->get_records_sql($sql, $params);
+
+        foreach ($zooms as $zoom) {
+            $label = $zoom->name;
+            if (!empty($zoom->start_time)) {
+                $label .= ' (' . userdate($zoom->start_time) . ')';
+            }
+            $zoomoptions[$zoom->id] = $label;
+        }
+
+        if (count($zoomoptions) > 1) {
+            $mform->addElement(
+                'select',
+                'zoomid',
+                get_string('zoomid', 'mod_zoommeeting'), // p.ej. "Reunión Zoom existente"
+                $zoomoptions
+            );
+            $mform->setType('zoomid', PARAM_INT);
+
+            $mform->hideIf('zoomid', 'meetingsource', 'neq', 'zoom');
+            // meetingsource == 'zoom' => zoomid > 0
+        } else {
+            $mform->addElement(
+                'static',
+                'nozoomsinfo',
+                get_string('zoomid', 'mod_zoommeeting'),
+                get_string('nozoomsincourse', 'mod_zoommeeting') // "No hay reuniones Zoom en este curso."
+            );
+            $mform->hideIf('nozoomsinfo', 'meetingsource', 'neq', 'zoom');
+        }
+
+
         // Monitoring settings
         $mform->addElement('header', 'monitoringsettings', 
             html_writer::tag('div', 
@@ -94,5 +165,24 @@ class mod_zoommeeting_mod_form extends moodleform_mod {
         // Standard elements
         $this->standard_coursemodule_elements();
         $this->add_action_buttons();
+    }
+
+     public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+
+        // Normalizamos meetingsource
+        $meetingsource = $data['meetingsource'] ?? 'manual';
+
+        if ($meetingsource === 'manual') {
+            if (empty(trim($data['meetingnumber'] ?? ''))) {
+                $errors['meetingnumber'] = get_string('required');
+            }
+        } else if ($meetingsource === 'zoom') {
+            if (empty($data['zoomid']) || (int)$data['zoomid'] === 0) {
+                $errors['zoomid'] = get_string('required');
+            }
+        }
+
+        return $errors;
     }
 }

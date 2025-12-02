@@ -20,6 +20,31 @@ if (!$zoommeeting = $DB->get_record('zoommeeting', ['id' => $cm->instance])) {
     throw new moodle_exception('invalidid', 'zoommeeting');
 }
 
+$meetingsource = isset($zoommeeting->meetingsource) ? $zoommeeting->meetingsource : 'manual';
+
+$meetingnumber = $zoommeeting->meetingnumber;
+$password = $zoommeeting->password;
+
+if ($meetingsource === 'zoom' && !empty($zoommeeting->zoomid)) {
+    $zoom = $DB->get_record('zoom', ['id' => $zoommeeting->zoomid], '*', IGNORE_MISSING);
+
+    if (!$zoom) {
+        throw new moodle_exception('invalidzoomid', 'mod_zoommeeting');
+    }
+
+    if (!empty($zoom->meeting_id)) {
+        $meetingnumber = $zoom->meeting_id;
+    } elseif (!empty($zoom->meetingid)) {
+        $meetingnumber = $zoom->meetingid;
+    }
+
+    if (isset($zoom->password)) {
+        $password = $zoom->password;
+    } elseif (isset($zoom->passcode)) {
+        $password = $zoom->passcode;
+    }
+}
+
 require_login($course, true, $cm);
 $context = context_module::instance($cm->id);
 
@@ -45,7 +70,7 @@ if (has_capability('mod/zoommeeting:addinstance', $context) ||
 
 // Generate signature using local_zoomsdk with the correct role
 try {
-    $signatureData = local_zoomsdk_generate_signature($zoommeeting->meetingnumber, $zoomRole);
+    $signatureData = local_zoomsdk_generate_signature($meetingnumber, $zoomRole);
 } catch (Exception $e) {
     throw new moodle_exception('signatureerror', 'mod_zoommeeting', '', $e->getMessage());
 }
@@ -105,8 +130,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     joinBtn.addEventListener('click', function() {
         const params = new URLSearchParams({
-            meetingNumber: '<?php echo $zoommeeting->meetingnumber; ?>',
-            password: '<?php echo $zoommeeting->password; ?>',
+            meetingNumber: '<?php echo $meetingnumber; ?>',
+            password: '<?php echo $password; ?>',
             signature: '<?php echo $signatureData['signature']; ?>',
             sdkKey: '<?php echo $signatureData['sdkKey']; ?>',
             userName: '<?php echo addslashes($userName); ?>',
